@@ -979,8 +979,7 @@ function seatForm(n){
       {k:'same',label:'배정 구분',type:'select',opts:[['X','새로 배정'],['동일좌석','지난달과 동일 좌석'],['분실좌석','분실 좌석']]},
       {k:'receivedAt',label:'수령일자',type:'date'},
       {k:'note',label:'비고',w:'full'},
-      {k:'erp',label:'바디코디에도 등록했습니다',type:'checkbox'},
-      {k:'returned',label:'열쇠를 반납했습니다',type:'checkbox'}
+      {k:'erp',label:'바디코디에도 등록했습니다',type:'checkbox'}
     ],
     onSave:async v=>{await Store.save('seats',{...(rec||{}),...v,id,month:U.month,gender:U.gender,seat:n});toast('저장했습니다.');},
     onDelete:isNew?null:()=>Store.remove('seats',id),
