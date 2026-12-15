@@ -296,6 +296,37 @@ table.tbl{width:100%;border-collapse:collapse;font-size:13.5px}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .brand img{filter:brightness(1.7) saturate(.9)}}
 :root[data-theme="dark"] .brand img{filter:brightness(1.7) saturate(.9)}
 @media (prefers-reduced-motion:reduce){.toast{transition:none}}
+
+.gw{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px}
+.gw .gcard{flex:1 1 300px;min-width:0}
+.gtbl{width:100%;border-collapse:separate;border-spacing:0;table-layout:fixed}
+.gtbl th,.gtbl td{border-bottom:1px solid var(--line);border-right:1px solid var(--line);vertical-align:top;padding:0}
+.gtbl tr>*:last-child{border-right:0}
+.gtbl thead th{background:var(--surface2);padding:8px 8px;text-align:left;font-size:13px;font-weight:700;position:sticky;top:0;z-index:1}
+.gtbl thead th small{display:block;font-weight:500;color:var(--muted);font-size:11.5px;margin-top:2px}
+.gtbl thead th.gtoday{background:var(--accent-soft);color:var(--accent)}
+.gtbl th.grm{width:76px;background:var(--surface2);padding:10px 8px;font-size:14px;text-align:center;vertical-align:middle}
+.gtbl td{height:60px;padding:4px}
+.gtbl td.gtoday{background:color-mix(in srgb,var(--accent-soft) 30%,transparent)}
+.gtbl td.gfree{cursor:pointer;color:transparent}
+.gtbl td.gfree:hover{background:var(--surface2);color:var(--muted)}
+.gtbl td.gfree span{display:flex;height:100%;align-items:center;justify-content:center;font-size:12px}
+.gchip{display:block;width:100%;text-align:left;border:1px solid transparent;border-radius:8px;padding:5px 8px;margin:0 0 3px;font:inherit;font-size:12.5px;line-height:1.3;cursor:pointer;background:var(--info-soft);color:var(--info)}
+.gchip b{display:block;font-size:13px;color:inherit}
+.gchip small{display:block;opacity:.85;font-size:11.5px}
+.gchip.st-예약{background:var(--info-soft);color:var(--info)}
+.gchip.st-이용중{background:var(--warn-soft);color:var(--warn)}
+.gchip.st-완료{background:var(--ok-soft);color:var(--ok)}
+.gchip.pos-start{border-top-left-radius:8px;border-bottom-left-radius:8px}
+.gchip.pos-mid{border-radius:0;margin-left:-5px;margin-right:-5px;width:calc(100% + 10px);border-left:0;border-right:0}
+.gchip.pos-end{margin-left:-5px;width:calc(100% + 5px);border-top-left-radius:0;border-bottom-left-radius:0;border-left:0}
+.gchip.pos-start.cont{margin-right:-5px;width:calc(100% + 5px);border-top-right-radius:0;border-bottom-right-radius:0}
+.gchip.out{opacity:.7;border-style:dashed;border-color:currentColor;background:transparent}
+.gleg{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:var(--muted);margin:8px 2px 0}
+.gleg i{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+.gtodo{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;padding:9px 16px;border-top:1px solid var(--line);align-items:center;cursor:pointer}
+.gtodo:first-of-type{border-top:0}
+.gtodo:hover{background:var(--surface2)}
 </style>
 </head>
 <body>
@@ -646,6 +677,7 @@ const UI={
   adminlog:{q:'',cat:'',shift:'',days:14},
   complaints:{q:'',status:'',type:''},
   bookings:{date:todayStr(),q:''},
+  guest:{date:todayStr(),days:4},
   seats:{gender:'f',month:monthOf(todayStr()),q:''},
   billing:{month:'',q:'',filter:''},
   repairs:{q:'',status:''},
@@ -686,7 +718,7 @@ VIEWS.today={
       const wait=list.filter(b=>b.status==='예약').length;
       const nextT=FAC[f].timed?list.filter(b=>b.status==='예약').map(b=>b.start).sort()[0]:'';
       const sub=f==='게스트룸'?`${list.filter(b=>b.status==='이용중').length}실 숙박 중`:(wait?(nextT?`다음 ${nextT}`:`대기 ${wait}건`):(list.length?'대기 없음':'예약 없음'));
-      return `<a href="#bookings" data-act="gobk" data-fac="${esc(f)}"><div class="l">${esc(f)}</div><div class="n">${list.length}<small> 건</small></div><div class="s">${esc(sub)}</div></a>`;
+      return `<a href="#${f==='게스트룸'?'guest':'bookings'}" data-act="gobk" data-fac="${esc(f)}"><div class="l">${esc(f)}</div><div class="n">${list.length}<small> 건</small></div><div class="s">${esc(sub)}</div></a>`;
     }).join('');
     const seatM=monthOf(T);const sc=(g,m)=>[...DATA.seats.values()].filter(x=>x.month===m&&x.gender===g).length;
     const last=new Date(parseYmd(T).getFullYear(),parseYmd(T).getMonth()+1,0).getDate();const left=last-parseYmd(T).getDate();
@@ -852,7 +884,7 @@ function bkRow(b,d){
 }
 VIEWS.bookings={
   title:'예약·출석',
-  sub:()=>'스크린룸, GDR, 스터디룸, 게스트룸의 예약 확인과 출석·키 처리를 날짜별로 봅니다.',
+  sub:()=>'스크린룸, GDR, 스터디룸의 예약 확인과 출석·키 처리를 날짜별로 봅니다. 게스트룸은 왼쪽 메뉴의 게스트룸에서 봅니다.',
   mount(el){
     const U=UI.bookings;
     el.innerHTML=`<div class="toolbar"><button type="button" class="btn" data-act="bk-day" data-n="-1" aria-label="전날">◀</button><input type="date" id="bkDate" ${bind('bookings','date')} value="${esc(U.date)}" aria-label="날짜"><button type="button" class="btn" data-act="bk-day" data-n="1" aria-label="다음 날">▶</button><button type="button" class="btn" data-act="bk-day" data-n="0">오늘</button>
@@ -867,13 +899,69 @@ VIEWS.bookings={
       return;
     }
     const d=U.date;const list=dayBookings(d);
-    el.innerHTML=`<p class="muted" style="margin:-4px 0 12px">${esc(fmtLong(d))}${d===todayStr()?' · 오늘':''}</p><div class="board">${Object.keys(FAC).map(f=>{
+    el.innerHTML=`<p class="muted" style="margin:-4px 0 12px">${esc(fmtLong(d))}${d===todayStr()?' · 오늘':''}</p><div class="board">${Object.keys(FAC).filter(f=>f!=='게스트룸').map(f=>{
       const rows=list.filter(b=>b.facility===f).sort((a,b)=>String(a.start||a.resource||'').localeCompare(String(b.start||b.resource||'')));
       const live=rows.filter(b=>b.status!=='취소');const wait=live.filter(b=>b.status==='예약').length;
       return `<section class="card facc"><div class="card-h"><h2>${esc(f)}</h2><span class="cnt">${live.length}건${wait?` · 대기 ${wait}`:''} <button class="btn sm" type="button" data-act="bk-new" data-fac="${esc(f)}">+ 추가</button></span></div>${rows.length?rows.map(b=>bkRow(b,d)).join(''):'<div class="empty">예약이 없습니다.</div>'}</section>`;
     }).join('')}</div>`;
   }
 };
+
+/* ---- guest room ---- */
+const G_ROOMS=FAC['게스트룸'].resources;
+const gBookings=()=>[...DATA.bookings.values()].filter(b=>b.facility==='게스트룸'&&b.status!=='취소');
+VIEWS.guest={
+  title:'게스트룸',
+  sub:()=>'호실별 숙박·연박 현황을 며칠치씩 한눈에 보고, 입실(키 수령)과 퇴실(반납)을 처리합니다.',
+  mount(el){
+    const U=UI.guest;
+    el.innerHTML=`<div class="toolbar"><button type="button" class="btn" data-act="gs-day" data-n="-1" aria-label="하루 앞">◀</button><input type="date" id="gsDate" ${bind('guest','date')} value="${esc(U.date)}" aria-label="시작 날짜"><button type="button" class="btn" data-act="gs-day" data-n="1" aria-label="하루 뒤">▶</button><button type="button" class="btn" data-act="gs-day" data-n="0">오늘</button>
+      <div class="seg" role="group" aria-label="보는 기간">${[3,4,7].map(n=>`<button type="button" data-act="gs-days" data-n="${n}" aria-pressed="${U.days===n}">${n}일</button>`).join('')}</div>
+      <input class="search" type="search" ${bind('guest','q')} value="${esc(U.q||'')}" placeholder="이름·동호수 검색" aria-label="게스트룸 검색"><span class="grow"></span><button class="btn primary" type="button" data-act="bk-new" data-fac="게스트룸">+ 예약 추가</button></div><div id="res"></div>`;
+    this.update();
+  },
+  update(){
+    const U=UI.guest;const el=$('#res');if(!el)return;
+    const T=todayStr(),q=(U.q||'').trim().toLowerCase();
+    U.days=[3,4,7].includes(U.days)?U.days:4;
+    $$('[data-act="gs-days"]').forEach(b=>b.setAttribute('aria-pressed',String(Number(b.dataset.n)===U.days)));
+    const days=Array.from({length:U.days},(_,i)=>addDays(U.date,i));
+    const all=gBookings();
+    const match=b=>!q||`${b.name} ${b.building}/${b.unit} ${b.building}동 ${b.unit}호 ${b.contact}`.toLowerCase().includes(q);
+    // 오늘 처리할 일 (검색 중이 아닐 때)
+    const inToday=all.filter(b=>b.date===T&&b.status==='예약').sort((a,b)=>String(a.resource).localeCompare(String(b.resource),'ko',{numeric:true}));
+    const outToday=all.filter(b=>b.endDate===T&&b.status==='이용중').sort((a,b)=>String(a.resource).localeCompare(String(b.resource),'ko',{numeric:true}));
+    const overdue=all.filter(b=>b.status==='이용중'&&b.endDate<T);
+    const stayNow=all.filter(b=>b.status==='이용중').length;
+    const busyToday=new Set(all.filter(b=>b.date<=T&&T<b.endDate).map(b=>b.resource)).size;
+    const todo=(b,kind)=>`<div class="gtodo" tabindex="0" data-act="bk-edit" data-id="${esc(b.id)}"><div><strong>${esc(b.resource)}</strong> · ${esc(b.name||'')}${sampleTag(b)} <span class="muted small">${esc(uh(b))}${b.keyNo?' · 키 '+esc(b.keyNo):''} · ${esc(b.date.slice(5))}~${esc((b.endDate||'').slice(5))}${b.note?' · '+esc(b.note):''}</span></div><div>${kind==='in'?`<button type="button" class="btn sm ok" data-act="bk-q" data-id="${esc(b.id)}" data-to="이용중">키 수령</button>`:`<button type="button" class="btn sm ok" data-act="bk-q" data-id="${esc(b.id)}" data-to="완료">반납</button>`}</div></div>`;
+    const stat=`<div class="stat"><span>오늘 사용 중 <b>${busyToday}</b> / ${G_ROOMS.length}실</span><span>오늘 입실 예정 <b>${inToday.length}</b></span><span>오늘 퇴실 예정 <b>${outToday.length}</b></span><span>키 수령 후 미반납 <b>${stayNow}</b></span></div>`;
+    const warn=overdue.length?`<div class="callout"><span>퇴실일이 지났는데 반납 처리가 안 된 숙박이 ${overdue.length}건 있습니다. ${overdue.slice(0,4).map(b=>`${esc(b.resource)} ${esc(b.name||'')}`).join(', ')}</span></div>`:'';
+    const todos=`<div class="gw"><section class="card gcard"><div class="card-h"><h2>오늘 입실 예정</h2><span class="cnt muted small">${inToday.length}건</span></div>${inToday.length?inToday.map(b=>todo(b,'in')).join(''):'<div class="empty">오늘 입실 예정이 없습니다.</div>'}</section><section class="card gcard"><div class="card-h"><h2>오늘 퇴실 예정</h2><span class="cnt muted small">${outToday.length}건</span></div>${outToday.length?outToday.map(b=>todo(b,'out')).join(''):'<div class="empty">오늘 퇴실 예정이 없습니다.</div>'}</section></div>`;
+    // 날짜 머리줄: 입실/퇴실 건수
+    const head=days.map(d=>{const ci=all.filter(b=>b.date===d).length,co=all.filter(b=>b.endDate===d).length;
+      return `<th class="${d===T?'gtoday':''}">${esc(fmtShort(d).replace(/^\d+월 /,m=>m))}${d===T?' · 오늘':''}<small>입실 ${ci} · 퇴실 ${co}</small></th>`;}).join('');
+    const cell=(room,d)=>{
+      const bs=all.filter(b=>b.resource===room&&b.date<=d&&d<=(b.endDate||b.date));
+      if(!bs.length)return `<td class="gfree ${d===T?'gtoday':''}" data-act="gs-new" data-room="${esc(room)}" data-date="${d}" tabindex="0" aria-label="${esc(room)} ${d} 예약 추가"><span>+ 예약</span></td>`;
+      const chips=bs.sort((a,b)=>String(a.date).localeCompare(String(b.date))).map(b=>{
+        const first=d===b.date,last=d===b.endDate;
+        const label=last&&!first?'퇴실':first?'입실':'숙박';
+        const pos=first&&!last?'pos-start':(last?'pos-end':'pos-mid');
+        const cont=first&&!last&&d!==days[days.length-1]?' cont':'';
+        const nights=Math.round((parseYmd(b.endDate)-parseYmd(b.date))/86400000);
+        const sub=first?`${esc(uh(b))} · ${nights}박${b.keyNo?' · 키 '+esc(b.keyNo):''}`:(last?`${esc(b.status==='완료'?'반납 완료':'반납 예정')}`:`~ ${esc((b.endDate||'').slice(5))} 퇴실`);
+        const dim=q&&!match(b)?' style="opacity:.25"':'';
+        return `<button type="button" class="gchip st-${esc(b.status)} ${pos}${cont} ${last&&!first?'out':''}" data-act="bk-edit" data-id="${esc(b.id)}"${dim}><b>${label} · ${esc(b.name||b.contact||'')}</b><small>${sub}</small></button>`;
+      }).join('');
+      return `<td class="${d===T?'gtoday':''}">${chips}</td>`;
+    };
+    const rows=G_ROOMS.map(r=>`<tr><th class="grm" scope="row">${esc(r)}</th>${days.map(d=>cell(r,d)).join('')}</tr>`).join('');
+    el.innerHTML=stat+warn+(q?'':todos)+`<div class="card"><div class="tw" style="overflow:auto"><table class="gtbl"><thead><tr><th class="grm">호실</th>${head}</tr></thead><tbody>${rows}</tbody></table></div></div>
+      <div class="gleg"><span><i style="background:var(--info-soft)"></i>예약</span><span><i style="background:var(--warn-soft)"></i>키 수령(이용 중)</span><span><i style="background:var(--ok-soft)"></i>반납 완료</span><span>퇴실일에는 점선 칸으로 표시됩니다. 같은 날 퇴실과 입실이 겹치면 한 칸에 둘 다 보입니다.</span><span>빈 칸을 누르면 그 호실·날짜로 예약을 추가합니다.</span></div>`;
+  }
+};
+
 function bkAutoFee(v){
   const F=FAC[v.facility];if(!F)return '';
   if(v.facility==='스터디룸'&&v.start&&v.end){const h=(toMin(v.end)-toMin(v.start))/60;if(h>0)return String(Math.ceil(h/2)*3000);}
@@ -888,11 +976,11 @@ function bkConflict(v){
   }
   return others.find(b=>v.date<(b.endDate||b.date)&&b.date<v.endDate);
 }
-function bkForm(rec,fac){
+function bkForm(rec,fac,preset){
   const isNew=!rec;
   const f0=fac||'스크린룸';
   const blank=f=>({facility:f,date:UI.bookings.date,endDate:addDays(UI.bookings.date,1),start:'',end:'',resource:FAC[f].resources?FAC[f].resources[0]:(FAC[f].seat?'1':''),name:'',building:'',unit:'',contact:'',people:'',keyNo:'',fee:String(FAC[f].fee),status:'예약',erp:false,note:'',_feeAuto:true});
-  const vals=rec?{...rec,fee:String(rec.fee??'')}:blank(f0);
+  const vals=rec?{...rec,fee:String(rec.fee??'')}:{...blank(f0),...(preset||{})};
   openForm({title:isNew?'예약 추가':'예약 수정',sub:isNew?'':`${rec.facility} · ${rec.name}`,vals,
     fields:v=>{
       const F=FAC[v.facility];
@@ -1496,6 +1584,9 @@ const ACTIONS={
   'in-view':a=>{const r=byId('inspections',a.dataset.id);if(r)viewDoc('insp',r);},
   'bk-new':a=>{if(requireName())bkForm(null,a.dataset.fac);},
   'bk-edit':a=>{const r=byId('bookings',a.dataset.id);if(r)bkForm(r);},
+  'gs-day':a=>{const n=Number(a.dataset.n);UI.guest.date=n===0?todayStr():addDays(UI.guest.date,n);const i=$('#gsDate');if(i)i.value=UI.guest.date;VIEWS.guest.update();},
+  'gs-days':a=>{UI.guest.days=Number(a.dataset.n);VIEWS.guest.update();},
+  'gs-new':a=>{if(!requireName())return;const d=a.dataset.date;bkForm(null,'게스트룸',{date:d,endDate:addDays(d,1),resource:a.dataset.room});},
   'bk-day':a=>{const n=Number(a.dataset.n);UI.bookings.date=n===0?todayStr():addDays(UI.bookings.date,n);const i=$('#bkDate');if(i)i.value=UI.bookings.date;VIEWS.bookings.update();},
   'bk-q':a=>{
     if(!requireName())return;
@@ -1520,7 +1611,7 @@ const ACTIONS={
 const DEPT_LABEL={info:'인포데스크',admin:'행정'};
 const deptOf=k=>NAV.find(g=>g[1].some(i=>i[0]===k))[0];
 const lastPage={info:'today',admin:'adminlog'};
-const NAV=[['info',[['today','오늘 현황'],['worklog','업무일지'],['complaints','민원일지'],['bookings','예약·출석'],['seats','독서실'],['sauna','사우나 명단'],['billing','오부과 장부']]],['admin',[['adminlog','행정 업무일지'],['repairs','기구 AS'],['drafts','기안서'],['inspections','검수조서']]]];
+const NAV=[['info',[['today','오늘 현황'],['worklog','업무일지'],['complaints','민원일지'],['bookings','예약·출석'],['guest','게스트룸'],['seats','독서실'],['sauna','사우나 명단'],['billing','오부과 장부']]],['admin',[['adminlog','행정 업무일지'],['repairs','기구 AS'],['drafts','기안서'],['inspections','검수조서']]]];
 function refreshBadges(){
   drawWho();
   const T=todayStr();
@@ -1528,7 +1619,8 @@ function refreshBadges(){
     worklog:[...DATA.worklog.values()].filter(e=>(e.dept||'info')==='info'&&e.handover&&!e.ackAt).length,
     adminlog:[...DATA.worklog.values()].filter(e=>e.dept==='admin'&&e.handover&&!e.ackAt).length,
     complaints:[...DATA.complaints.values()].filter(c=>c.status!=='완료').length,
-    bookings:dayBookings(T).filter(b=>b.status==='예약').length,
+    bookings:dayBookings(T).filter(b=>b.facility!=='게스트룸'&&b.status==='예약').length,
+    guest:dayBookings(T).filter(b=>b.facility==='게스트룸'&&b.status==='예약').length,
     billing:[...DATA.billing.values()].filter(b=>!blDone(b)).length,
     repairs:[...DATA.repairs.values()].filter(r=>r.status!=='완료').length,
     sauna:[...DATA.sauna.values()].filter(r=>!r.returned&&r.date<todayStr()).length
