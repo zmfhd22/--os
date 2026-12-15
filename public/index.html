@@ -80,6 +80,10 @@ h1,h2,h3{text-wrap:balance}
 .sync.demo i{background:var(--warn)}
 
 .main{padding:20px 28px 48px;min-width:0}
+.shell.rail-off{grid-template-columns:minmax(0,1fr)}
+.shell.rail-off .rail{display:none}
+.railbtn{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.railbtn .ic{font-size:15px;line-height:1}
 .topbar{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:18px}
 .topbar h1{font-size:22px;line-height:1.25}
 .topbar p{color:var(--muted);margin-top:2px}
@@ -297,7 +301,7 @@ table.tbl{width:100%;border-collapse:collapse;font-size:13.5px}
   </nav>
   <main class="main">
     <header class="topbar">
-      <div><h1 id="pageTitle"></h1><p id="pageSub"></p></div>
+      <div class="tb-l" style="display:flex;align-items:flex-start;gap:12px"><button type="button" class="btn sm railbtn" id="railBtn" aria-controls="nav" aria-expanded="true" title="왼쪽 메뉴 숨기기/열기"><span class="ic" aria-hidden="true">☰</span><span id="railTxt">메뉴 숨기기</span></button><div><h1 id="pageTitle"></h1><p id="pageSub"></p></div></div>
       <div class="who">
         <label for="whoSel">근무자 <select id="whoSel"></select></label><button type="button" class="btn sm" id="staffBtn">근무자 관리</button>
         <div class="seg" role="group" aria-label="근무조">
@@ -1542,6 +1546,13 @@ document.addEventListener('DOMContentLoaded',()=>{
   nm.addEventListener('change',()=>{lsSet('ops_name',nm.value);nm.classList.remove('need');});
   $('#staffBtn').addEventListener('click',staffDlg);
   $('#backupBtn').addEventListener('click',backupDlg);
+  (function(){
+    const shell=document.querySelector('.shell'),btn=$('#railBtn'),txt=$('#railTxt');
+    const apply=off=>{shell.classList.toggle('rail-off',off);btn.setAttribute('aria-expanded',off?'false':'true');txt.textContent=off?'메뉴 열기':'메뉴 숨기기';};
+    let off=false;try{off=localStorage.getItem('ops_rail_off')==='1';}catch(e){}
+    apply(off);
+    btn.addEventListener('click',()=>{off=!off;apply(off);try{localStorage.setItem('ops_rail_off',off?'1':'0');}catch(e){}});
+  })();
   $$('[data-shift]').forEach(b=>b.addEventListener('click',()=>{lsSet('ops_shift',b.dataset.shift);syncShift();if(cur==='today')$('#pageSub').textContent=VIEWS.today.sub();}));
   syncShift();
   $('#deptSeg').addEventListener('click',e=>{const b=e.target.closest('[data-dept]');if(!b||b.dataset.dept===deptOf(cur))return;location.hash=lastPage[b.dataset.dept];});
@@ -1573,4 +1584,3 @@ const watch=setInterval(()=>{if(LOADED.size&&!routed){routed=true;clearInterval(
 </script>
 </body>
 </html>
-
