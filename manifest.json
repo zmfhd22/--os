@@ -1,0 +1,19 @@
+{
+ "files": [
+  "server.js",
+  "updater.js",
+  "README.md",
+  "index.source.html",
+  "build-public.js",
+  "package.json",
+  "public/index.html",
+  "public/shim.js",
+  "public/logo.png",
+  "public/logo_kes.png",
+  "public/logo_sharp.png",
+  "public/logo_seal.png",
+  "public/vendor/html2canvas.min.js",
+  "public/vendor/jspdf.umd.min.js",
+  "public/vendor/pdf-lib.min.js"
+ ]
+}
