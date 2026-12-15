@@ -82,8 +82,10 @@ h1,h2,h3{text-wrap:balance}
 .main{padding:20px 28px 48px;min-width:0}
 .shell.rail-off{grid-template-columns:minmax(0,1fr)}
 .shell.rail-off .rail{display:none}
-.railbtn{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
-.railbtn .ic{font-size:15px;line-height:1}
+.railtab{position:fixed;left:215px;top:50%;transform:translateY(-50%);z-index:30;width:18px;height:64px;padding:0;display:flex;align-items:center;justify-content:center;background:var(--surface);color:var(--muted,#6b6f76);border:1px solid var(--line);border-left:0;border-radius:0 10px 10px 0;cursor:pointer;font:600 14px/1 inherit;box-shadow:2px 0 6px rgba(0,0,0,.06);transition:left .15s ease,background .15s}
+.railtab:hover,.railtab:focus-visible{background:var(--bg,#f2f2ee);color:inherit}
+.shell.rail-off .railtab{left:0}
+@media (max-width:900px){.railtab{display:none}.shell.rail-off{grid-template-columns:1fr}}
 .topbar{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:18px}
 .topbar h1{font-size:22px;line-height:1.25}
 .topbar p{color:var(--muted);margin-top:2px}
@@ -289,6 +291,7 @@ table.tbl{width:100%;border-collapse:collapse;font-size:13.5px}
 </head>
 <body>
 <div class="shell">
+  <button type="button" class="railtab" id="railBtn" aria-controls="nav" aria-expanded="true" aria-label="왼쪽 메뉴 숨기기" title="메뉴 숨기기"><span id="railTxt" aria-hidden="true">‹</span></button>
   <nav class="rail" aria-label="업무 메뉴">
     <div class="brand"><img src="logo.png" alt="SPOIZM"><small>센터 업무 공유 시스템</small></div>
     <ul id="nav"></ul>
@@ -301,7 +304,7 @@ table.tbl{width:100%;border-collapse:collapse;font-size:13.5px}
   </nav>
   <main class="main">
     <header class="topbar">
-      <div class="tb-l" style="display:flex;align-items:flex-start;gap:12px"><button type="button" class="btn sm railbtn" id="railBtn" aria-controls="nav" aria-expanded="true" title="왼쪽 메뉴 숨기기/열기"><span class="ic" aria-hidden="true">☰</span><span id="railTxt">메뉴 숨기기</span></button><div><h1 id="pageTitle"></h1><p id="pageSub"></p></div></div>
+      <div><h1 id="pageTitle"></h1><p id="pageSub"></p></div>
       <div class="who">
         <label for="whoSel">근무자 <select id="whoSel"></select></label><button type="button" class="btn sm" id="staffBtn">근무자 관리</button>
         <div class="seg" role="group" aria-label="근무조">
@@ -1548,7 +1551,7 @@ document.addEventListener('DOMContentLoaded',()=>{
   $('#backupBtn').addEventListener('click',backupDlg);
   (function(){
     const shell=document.querySelector('.shell'),btn=$('#railBtn'),txt=$('#railTxt');
-    const apply=off=>{shell.classList.toggle('rail-off',off);btn.setAttribute('aria-expanded',off?'false':'true');txt.textContent=off?'메뉴 열기':'메뉴 숨기기';};
+    const apply=off=>{shell.classList.toggle('rail-off',off);btn.setAttribute('aria-expanded',off?'false':'true');btn.setAttribute('aria-label',off?'왼쪽 메뉴 열기':'왼쪽 메뉴 숨기기');btn.title=off?'메뉴 열기':'메뉴 숨기기';txt.textContent=off?'›':'‹';};
     let off=false;try{off=localStorage.getItem('ops_rail_off')==='1';}catch(e){}
     apply(off);
     btn.addEventListener('click',()=>{off=!off;apply(off);try{localStorage.setItem('ops_rail_off',off?'1':'0');}catch(e){}});
