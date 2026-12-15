@@ -13,6 +13,7 @@
   /* layout: left menu rail + one working column of cards, lists and a booking board */
   --bg:#f2f3ef; --surface:#ffffff; --surface2:#f7f8f5; --ink:#1c2523; --muted:#5d6967; --line:#dde2dd;
   --accent:#0f6a62; --accent-ink:#ffffff; --accent-soft:#d9eeea;
+  --gf:#b02a6b; --gf-soft:#fbe3ef; --gm:#1f5fa8; --gm-soft:#dfeafa;
   --warn:#8f5400; --warn-soft:#fbefd6; --bad:#a8322a; --bad-soft:#fae3e0;
   --ok:#2b7a3a; --ok-soft:#e0f1e3; --info:#2b5c9e; --info-soft:#e1ecf9;
   --shadow:0 1px 2px rgba(20,30,28,.06),0 4px 14px rgba(20,30,28,.05);
@@ -25,7 +26,7 @@
     --bg:#121817; --surface:#1a2221; --surface2:#202a28; --ink:#e7ecea; --muted:#9aa8a5; --line:#2c3836;
     --accent:#4fb8ab; --accent-ink:#06201d; --accent-soft:#17403b;
     --warn:#e8b25a; --warn-soft:#3a2d12; --bad:#f08a80; --bad-soft:#3c1d1a;
-    --ok:#7fcf8c; --ok-soft:#173220; --info:#8db6ee; --info-soft:#16283f;
+    --gf:#f29bc6; --gf-soft:#3c1c2d; --gm:#8db6ee; --gm-soft:#16283f; --ok:#7fcf8c; --ok-soft:#173220; --info:#8db6ee; --info-soft:#16283f;
     --shadow:0 1px 2px rgba(0,0,0,.4);
     color-scheme:dark;
   }
@@ -34,7 +35,7 @@
   --bg:#121817; --surface:#1a2221; --surface2:#202a28; --ink:#e7ecea; --muted:#9aa8a5; --line:#2c3836;
   --accent:#4fb8ab; --accent-ink:#06201d; --accent-soft:#17403b;
   --warn:#e8b25a; --warn-soft:#3a2d12; --bad:#f08a80; --bad-soft:#3c1d1a;
-  --ok:#7fcf8c; --ok-soft:#173220; --info:#8db6ee; --info-soft:#16283f;
+  --gf:#f29bc6; --gf-soft:#3c1c2d; --gm:#8db6ee; --gm-soft:#16283f; --ok:#7fcf8c; --ok-soft:#173220; --info:#8db6ee; --info-soft:#16283f;
   --shadow:0 1px 2px rgba(0,0,0,.4);
   color-scheme:dark;
 }
@@ -134,6 +135,14 @@ a.more:hover{text-decoration:underline}
 .pill.warn{background:var(--warn-soft);color:var(--warn);border-color:transparent}
 .pill.bad{background:var(--bad-soft);color:var(--bad);border-color:transparent}
 .pill.info{background:var(--info-soft);color:var(--info);border-color:transparent}
+.pill.gf{background:var(--gf-soft);color:var(--gf);border-color:transparent}
+.pill.gm{background:var(--gm-soft);color:var(--gm);border-color:transparent}
+.tbl tr.rg-f>td:first-child{box-shadow:inset 5px 0 0 var(--gf)}
+.tbl tr.rg-m>td:first-child{box-shadow:inset 5px 0 0 var(--gm)}
+.tbl tr.rg-f{background:color-mix(in srgb,var(--gf-soft) 45%,transparent)}
+.tbl tr.rg-m{background:color-mix(in srgb,var(--gm-soft) 45%,transparent)}
+.gsel-f{border-color:var(--gf)!important;color:var(--gf);font-weight:700}
+.gsel-m{border-color:var(--gm)!important;color:var(--gm);font-weight:700}
 .pill.sample{background:transparent;border-style:dashed;font-weight:500}
 
 .callout{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:10px 14px;border-radius:10px;background:var(--warn-soft);color:var(--warn);margin-bottom:14px;font-weight:500}
@@ -691,7 +700,7 @@ VIEWS.today={
       ${card('오늘 업무일지','worklog',todayLog.length?`<ul class="mini">${todayLog.slice(0,5).map(e=>li(esc(e.text),`${esc(e.shift)} · ${esc(e.category)} · ${esc(e.author||'')} ${timeOfTs(e.createdAt)}`,e.handover?pill('인수인계','warn'):'')).join('')}</ul>`:'<div class="empty">오늘 기록이 아직 없습니다.</div>',todayLog.length>5?`${todayLog.length}건 · 전체 보기`:'일지로 가기')}
       ${card('확인하지 않은 인수인계','',`${unack.length?`<ul class="mini">${unack.slice(0,5).map(e=>`<li><div class="t"><p>${esc(e.text)}</p><div class="s">${esc(fmtShort(e.date))} ${esc(e.shift)} · ${esc(e.author)}</div></div><button class="btn sm primary" data-act="ack" data-id="${esc(e.id)}">확인했어요</button></li>`).join('')}</ul>`:'<div class="empty">모두 확인했습니다.</div>'}`)}
       ${card('오늘 남은 예약','bookings',waitB.length?`<ul class="mini">${waitB.slice(0,7).map(b=>li(`${esc(b.facility)} ${esc(resLabel(b))} · ${esc(b.name)}`,`${FAC[b.facility].timed?esc(b.start)+'~'+esc(b.end):'숙박 입실'} · ${esc(uh(b))}`,pill('예약','info'))).join('')}</ul>`:'<div class="empty">남은 예약이 없습니다.</div>')}
-      ${card('사우나','sauna',`<div class="card-b"><div class="stat" style="margin:0"><span>정기 <b>${saToday.filter(r=>r.pass==='정기').length}</b></span><span>일일 <b>${saToday.filter(r=>r.pass==='일일').length}</b></span><span>오늘 미반납 <b>${saOutToday}</b></span></div></div>${saPrev.length?`<ul class="mini">${saPrev.slice(0,4).map(r=>li(`${r.gender==='f'?'여':'남'} ${esc(r.keyNo)}번 · ${esc(r.name)}`,`${esc(fmtShort(r.date))} 불출 · ${esc(r.pass)}`,pill('지난 미반납','bad'))).join('')}</ul>`:''}`)}
+      ${card('사우나','sauna',`<div class="card-b"><div class="stat" style="margin:0"><span>정기 <b>${saToday.filter(r=>r.pass==='정기').length}</b></span><span>일일 <b>${saToday.filter(r=>r.pass==='일일').length}</b></span><span>오늘 미반납 <b>${saOutToday}</b></span></div></div>${saPrev.length?`<ul class="mini">${saPrev.slice(0,4).map(r=>li(`${r.gender==='f'?'여':'남'} ${esc(r.keyNo)}번 · ${esc(r.name||r.contact||'')}`,`${esc(fmtShort(r.date))} 불출 · ${esc(r.pass)}`,pill('지난 미반납','bad'))).join('')}</ul>`:''}`)}
       ${card('처리 중인 민원','complaints',openCp.length?`<ul class="mini">${openCp.slice(0,5).map(c=>li(`${esc(c.type)} · ${esc(c.text)}`,`${esc(uh(c))} · ${diffDays(T,c.date)}일째 · 담당 ${esc(c.owner||'미지정')}`,pill(c.status,tone[c.status]))).join('')}</ul>`:'<div class="empty">처리 중인 민원이 없습니다.</div>',`${openCp.length}건 · 전체 보기`)}
       ${card('오부과 장부','billing',`<div class="card-b"><div class="num" style="font-size:26px">${openBl.length}<small class="muted" style="font-size:13px;font-family:var(--font)"> 건 미완료</small></div><p class="muted small" style="margin-top:6px">안내 또는 반영이 끝나지 않은 건입니다. ${openBl.filter(b=>b.notified==='미안내').length}건은 이용자에게 아직 안내하지 않았습니다.</p></div>`)}
       ${card(`독서실 ${monthNum(seatM)}월`,'seats',`<div class="card-b"><div class="stat" style="margin:0"><span>남자 <b>${sc('m',seatM)}</b> / 100석</span><span>여자 <b>${sc('f',seatM)}</b> / 104석</span></div>${carryNeed?`<p style="margin-top:8px">${pill('월말 이월 필요','warn')} <span class="muted small">${monthNum(nextM)}월 좌석표가 비어 있습니다. 독서실에서 이월해 주세요.</span></p>`:''}</div>`)}
@@ -1080,7 +1089,7 @@ function rpForm(rec){
 const SA_PASS=['정기','일일'];
 const saOut=()=>[...DATA.sauna.values()].filter(r=>!r.returned);
 function saRow(r,showDate){
-  return `<tr data-act="sa-edit" data-id="${esc(r.id)}" tabindex="0">${showDate?`<td class="mono">${esc(r.date.slice(5))}</td>`:''}<td class="mono"><b>${esc(r.keyNo)}</b></td><td>${r.gender==='f'?'여':'남'}</td><td>${esc(r.name)}${sampleTag(r)}</td><td class="mono">${esc(r.contact||'')}</td><td>${pill(r.pass,r.pass==='정기'?'info':'warn')}</td><td>${esc(uh(r))}</td><td>${r.returned?pill('반납 '+(r.returnedAt||''),'ok'):`<button type="button" class="btn sm bad" data-act="sa-ret" data-id="${esc(r.id)}">미반납 · 반납 처리</button>`}</td><td>${esc(r.note||'')}</td></tr>`;
+  return `<tr class="rg-${r.gender==='f'?'f':'m'}" data-act="sa-edit" data-id="${esc(r.id)}" tabindex="0">${showDate?`<td class="mono">${esc(r.date.slice(5))}</td>`:''}<td class="mono"><b>${esc(r.keyNo)}</b></td><td>${pill(r.gender==='f'?'여':'남',r.gender==='f'?'gf':'gm')}</td><td>${r.name?esc(r.name):'<span class="muted">(이름 없음)</span>'}${sampleTag(r)}</td><td class="mono">${esc(r.contact||'')}</td><td>${pill(r.pass,r.pass==='정기'?'':'warn')}</td><td>${esc(uh(r))}</td><td>${r.returned?pill('반납 '+(r.returnedAt||''),'ok'):`<button type="button" class="btn sm bad" data-act="sa-ret" data-id="${esc(r.id)}">미반납 · 반납 처리</button>`}</td><td>${esc(r.note||'')}</td></tr>`;
 }
 VIEWS.sauna={
   title:'사우나 명단',
@@ -1090,15 +1099,16 @@ VIEWS.sauna={
     el.innerHTML=`<div class="card composer"><div class="card-b"><label class="cl">키 불출 · 입력 후 Enter</label>
       <div class="crow" style="margin-top:0">
         <input id="qs_key" inputmode="numeric" placeholder="키 번호" style="width:84px" aria-label="키 번호">
-        <select id="qs_g" aria-label="성별"><option value="f">여</option><option value="m">남</option></select>
+        <select id="qs_g" class="gsel-f" aria-label="성별"><option value="f">여</option><option value="m">남</option></select>
         <select id="qs_pass" aria-label="이용권 종류"><option>정기</option><option>일일</option></select>
-        <input id="qs_name" placeholder="이용자" style="width:110px" aria-label="이용자">
-        <input id="qs_contact" placeholder="연락처 (일일은 전체)" style="width:160px" aria-label="연락처">
+        <input id="qs_name" placeholder="이름 (또는 연락처)" style="width:130px" aria-label="이용자 이름">
+        <input id="qs_contact" placeholder="연락처 (또는 이름)" style="width:160px" aria-label="연락처">
         <input id="qs_bd" placeholder="동" style="width:62px" aria-label="동"><input id="qs_unit" placeholder="호" style="width:70px" aria-label="호">
         <button class="btn primary" type="button" data-act="sa-add">불출</button></div></div></div>
       <div class="toolbar"><button type="button" class="btn" data-act="sa-day" data-n="-1" aria-label="전날">◀</button><input type="date" ${bind('sauna','date')} id="saDate" value="${esc(U.date)}" aria-label="날짜"><button type="button" class="btn" data-act="sa-day" data-n="1" aria-label="다음 날">▶</button><button type="button" class="btn" data-act="sa-day" data-n="0">오늘</button>
       <input class="search" type="search" ${bind('sauna','q')} value="${esc(U.q)}" placeholder="이름·키 번호·동호수 검색 (전체 기간)" aria-label="사우나 검색"></div><div id="res"></div>`;
     $$('#qs_key,#qs_name,#qs_contact,#qs_bd,#qs_unit').forEach(i=>i.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();ACTIONS['sa-add']();}}));
+    const gs=$('#qs_g');const gc=()=>{gs.className='gsel-'+gs.value;};gs.addEventListener('change',gc);gc();
     this.update();
   },
   update(){
@@ -1108,17 +1118,18 @@ VIEWS.sauna={
       const rows=[...DATA.sauna.values()].filter(r=>`${r.name} ${r.keyNo} ${r.building}/${r.unit} ${r.contact}`.toLowerCase().includes(q)).sort((a,b)=>String(b.date).localeCompare(String(a.date))).slice(0,200);
       el.innerHTML=`<div class="card"><div class="card-h"><h2>검색 결과 ${rows.length}건</h2></div>${rows.length?tbl(rows,true):'<div class="empty">검색 결과가 없습니다.</div>'}</div>`;return;
     }
-    const d=U.date;const day=[...DATA.sauna.values()].filter(r=>r.date===d).sort((a,b)=>(a.createdAt||0)-(b.createdAt||0));
+    const d=U.date;const day=[...DATA.sauna.values()].filter(r=>r.date===d).sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));
     const prev=saOut().filter(r=>r.date<todayStr()).sort((a,b)=>String(a.date).localeCompare(String(b.date)));
     const c=p=>day.filter(r=>r.pass===p).length;
-    el.innerHTML=(prev.length?`<div class="callout"><span>지난 날짜에 키를 반납하지 않은 건이 ${prev.length}건 있습니다. ${prev.slice(0,6).map(r=>`${esc(r.date.slice(5))} ${r.gender==='f'?'여':'남'}${esc(r.keyNo)} ${esc(r.name)}`).join(', ')}${prev.length>6?' 외':''}</span><button class="btn sm" type="button" data-act="sa-prev">보기</button></div>`:'')+
+    el.innerHTML=(prev.length?`<div class="callout"><span>지난 날짜에 키를 반납하지 않은 건이 ${prev.length}건 있습니다. ${prev.slice(0,6).map(r=>`${esc(r.date.slice(5))} ${r.gender==='f'?'여':'남'}${esc(r.keyNo)} ${esc(r.name||r.contact||'')}`).join(', ')}${prev.length>6?' 외':''}</span><button class="btn sm" type="button" data-act="sa-prev">보기</button></div>`:'')+
       `<p class="muted" style="margin:-2px 0 10px">${esc(fmtLong(d))}${d===todayStr()?' · 오늘':''}</p><div class="stat"><span>정기 <b>${c('정기')}</b></span><span>일일 <b>${c('일일')}</b></span><span>미반납 <b>${day.filter(r=>!r.returned).length}</b></span><span>전체 <b>${day.length}</b></span></div>`+
       `<div class="card">${day.length?tbl(day,false):'<div class="empty">이 날 불출 기록이 없습니다.</div>'}</div>`;
   }
 };
 function saForm(rec){
   openForm({title:'사우나 키 기록 수정',sub:rec.date,vals:{...rec},
-    fields:()=>[{k:'keyNo',label:'키 번호',req:true},{k:'gender',label:'성별',type:'select',opts:[['f','여'],['m','남']]},{k:'name',label:'이용자',req:true},{k:'contact',label:'연락처',type:'tel'},{k:'pass',label:'이용권 종류',type:'select',opts:SA_PASS},{k:'date',label:'이용일자',type:'date',req:true},{k:'building',label:'동'},{k:'unit',label:'호'},{k:'note',label:'비고',w:'full'},{k:'erp',label:'바디코디에서 확인했습니다',type:'checkbox'},{k:'returned',label:'키를 반납했습니다',type:'checkbox'}],
+    fields:()=>[{k:'keyNo',label:'키 번호',req:true},{k:'gender',label:'성별',type:'select',opts:[['f','여'],['m','남']]},{k:'name',label:'이용자 이름',hint:'이름이나 연락처 중 하나만 있어도 됩니다.'},{k:'contact',label:'연락처',type:'tel'},{k:'pass',label:'이용권 종류',type:'select',opts:SA_PASS},{k:'date',label:'이용일자',type:'date',req:true},{k:'building',label:'동'},{k:'unit',label:'호'},{k:'note',label:'비고',w:'full'},{k:'erp',label:'바디코디에서 확인했습니다',type:'checkbox'},{k:'returned',label:'키를 반납했습니다',type:'checkbox'}],
+    validate:v=>({errors:(String(v.name||'').trim()||String(v.contact||'').trim())?[]:['이름이나 연락처 중 하나는 입력해 주세요.']}),
     onSave:async v=>{const o={...rec,...v};if(v.returned&&!o.returnedAt)o.returnedAt=hmNow();if(!v.returned)o.returnedAt='';await Store.save('sauna',o);toast('저장했습니다.');},
     onDelete:()=>Store.remove('sauna',rec.id)});
 }
@@ -1462,10 +1473,12 @@ const ACTIONS={
   'sa-add':()=>{
     if(!requireName())return;
     const key=$('#qs_key').value.trim(),name=$('#qs_name').value.trim(),g=$('#qs_g').value,pass=$('#qs_pass').value;
-    if(!key||!name){toast('키 번호와 이용자 이름을 입력해 주세요.');(key?$('#qs_name'):$('#qs_key')).focus();return;}
+    const contact0=$('#qs_contact').value.trim();
+    if(!key){toast('키 번호를 입력해 주세요.');$('#qs_key').focus();return;}
+    if(!name&&!contact0){toast('이름이나 연락처 중 하나는 입력해 주세요.');$('#qs_name').focus();return;}
     const dup=saOut().find(r=>r.gender===g&&String(r.keyNo)===key);
-    if(dup){toast(`${g==='f'?'여':'남'} ${key}번 키는 ${dup.date.slice(5)} ${dup.name} 님에게 불출되어 아직 반납 전입니다.`);return;}
-    Store.save('sauna',{date:todayStr(),gender:g,keyNo:key,name,contact:$('#qs_contact').value.trim(),pass,building:$('#qs_bd').value.trim(),unit:$('#qs_unit').value.trim(),returned:false,returnedAt:'',erp:false,note:'',createdAt:Date.now()});
+    if(dup){toast(`${g==='f'?'여':'남'} ${key}번 키는 ${dup.date.slice(5)} ${dup.name||dup.contact} 님에게 불출되어 아직 반납 전입니다.`);return;}
+    Store.save('sauna',{date:todayStr(),gender:g,keyNo:key,name,contact:contact0,pass,building:$('#qs_bd').value.trim(),unit:$('#qs_unit').value.trim(),returned:false,returnedAt:'',erp:false,note:'',createdAt:Date.now()});
     ['qs_key','qs_name','qs_contact','qs_bd','qs_unit'].forEach(i=>$('#'+i).value='');
     UI.sauna.date=todayStr();UI.sauna.q='';const di=$('#saDate');if(di)di.value=UI.sauna.date;$('#qs_key').focus();toast('불출 기록했습니다.');
   },
