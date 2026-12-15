@@ -320,8 +320,12 @@ table.tbl{width:100%;border-collapse:collapse;font-size:13.5px}
 .gchip.pos-start{border-top-left-radius:8px;border-bottom-left-radius:8px}
 .gchip.pos-mid{border-radius:0;margin-left:-5px;margin-right:-5px;width:calc(100% + 10px);border-left:0;border-right:0}
 .gchip.pos-end{margin-left:-5px;width:calc(100% + 5px);border-top-left-radius:0;border-bottom-left-radius:0;border-left:0}
+.gchip.pos-start.cont,.gchip.pos-mid{padding-right:40px}
 .gchip.pos-start.cont{margin-right:-5px;width:calc(100% + 5px);border-top-right-radius:0;border-bottom-right-radius:0}
-.gchip.out{opacity:.7;border-style:dashed;border-color:currentColor;background:transparent}
+.gchip{position:relative;padding-right:40px}
+.gchip .gedit{position:absolute;top:4px;right:4px;font:inherit;font-size:11px;padding:1px 6px;border-radius:6px;border:1px solid currentColor;background:transparent;color:inherit;opacity:.65;cursor:pointer}
+.gchip .gedit:hover{opacity:1;background:var(--surface)}
+.gchip:hover{filter:brightness(.97)}
 .gleg{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:var(--muted);margin:8px 2px 0}
 .gleg i{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:5px;vertical-align:-1px}
 .gtodo{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;padding:9px 16px;border-top:1px solid var(--line);align-items:center;cursor:pointer}
@@ -912,7 +916,7 @@ const G_ROOMS=FAC['게스트룸'].resources;
 const gBookings=()=>[...DATA.bookings.values()].filter(b=>b.facility==='게스트룸'&&b.status!=='취소');
 VIEWS.guest={
   title:'게스트룸',
-  sub:()=>'호실별 숙박·연박 현황을 며칠치씩 한눈에 보고, 입실(키 수령)과 퇴실(반납)을 처리합니다.',
+  sub:()=>'호실별 숙박·연박을 며칠치씩 한눈에 봅니다. 예약을 누르면 키 수령, 한 번 더 누르면 반납 완료가 됩니다.',
   mount(el){
     const U=UI.guest;
     el.innerHTML=`<div class="toolbar"><button type="button" class="btn" data-act="gs-day" data-n="-1" aria-label="하루 앞">◀</button><input type="date" id="gsDate" ${bind('guest','date')} value="${esc(U.date)}" aria-label="시작 날짜"><button type="button" class="btn" data-act="gs-day" data-n="1" aria-label="하루 뒤">▶</button><button type="button" class="btn" data-act="gs-day" data-n="0">오늘</button>
@@ -939,26 +943,29 @@ VIEWS.guest={
     const warn=overdue.length?`<div class="callout"><span>퇴실일이 지났는데 반납 처리가 안 된 숙박이 ${overdue.length}건 있습니다. ${overdue.slice(0,4).map(b=>`${esc(b.resource)} ${esc(b.name||'')}`).join(', ')}</span></div>`:'';
     const todos=`<div class="gw"><section class="card gcard"><div class="card-h"><h2>오늘 입실 예정</h2><span class="cnt muted small">${inToday.length}건</span></div>${inToday.length?inToday.map(b=>todo(b,'in')).join(''):'<div class="empty">오늘 입실 예정이 없습니다.</div>'}</section><section class="card gcard"><div class="card-h"><h2>오늘 퇴실 예정</h2><span class="cnt muted small">${outToday.length}건</span></div>${outToday.length?outToday.map(b=>todo(b,'out')).join(''):'<div class="empty">오늘 퇴실 예정이 없습니다.</div>'}</section></div>`;
     // 날짜 머리줄: 입실/퇴실 건수
-    const head=days.map(d=>{const ci=all.filter(b=>b.date===d).length,co=all.filter(b=>b.endDate===d).length;
-      return `<th class="${d===T?'gtoday':''}">${esc(fmtShort(d).replace(/^\d+월 /,m=>m))}${d===T?' · 오늘':''}<small>입실 ${ci} · 퇴실 ${co}</small></th>`;}).join('');
+    const head=days.map(d=>{const ci=all.filter(b=>b.date===d).length,st=all.filter(b=>b.date<=d&&d<(b.endDate||b.date)).length;
+      return `<th class="${d===T?'gtoday':''}">${esc(fmtShort(d))}${d===T?' · 오늘':''}<small>숙박 ${st}실 · 신규 입실 ${ci}</small></th>`;}).join('');
+    const STL={'예약':'예약','이용중':'키 수령','완료':'반납 완료'};
+    const NEXT={'예약':'눌러서 키 수령 처리','이용중':'눌러서 반납 완료 처리','완료':'눌러서 수정'};
     const cell=(room,d)=>{
-      const bs=all.filter(b=>b.resource===room&&b.date<=d&&d<=(b.endDate||b.date));
+      // 숙박하는 밤(입실일 ~ 퇴실 전날)만 표시합니다. 퇴실일 칸은 비워 두어 새 입실자를 바로 등록할 수 있습니다.
+      const bs=all.filter(b=>b.resource===room&&b.date<=d&&d<(b.endDate||addDays(b.date,1)));
       if(!bs.length)return `<td class="gfree ${d===T?'gtoday':''}" data-act="gs-new" data-room="${esc(room)}" data-date="${d}" tabindex="0" aria-label="${esc(room)} ${d} 예약 추가"><span>+ 예약</span></td>`;
       const chips=bs.sort((a,b)=>String(a.date).localeCompare(String(b.date))).map(b=>{
-        const first=d===b.date,last=d===b.endDate;
-        const label=last&&!first?'퇴실':first?'입실':'숙박';
-        const pos=first&&!last?'pos-start':(last?'pos-end':'pos-mid');
-        const cont=first&&!last&&d!==days[days.length-1]?' cont':'';
+        const lastNight=addDays(b.endDate||b.date,-1);
+        const isStart=d===b.date,last=d===lastNight;
+        const pos=isStart&&!last?'pos-start':(last&&!isStart?'pos-end':(isStart&&last?'':'pos-mid'));
+        const cont=isStart&&!last&&d!==days[days.length-1]?' cont':'';
         const nights=Math.round((parseYmd(b.endDate)-parseYmd(b.date))/86400000);
-        const sub=first?`${esc(uh(b))} · ${nights}박${b.keyNo?' · 키 '+esc(b.keyNo):''}`:(last?`${esc(b.status==='완료'?'반납 완료':'반납 예정')}`:`~ ${esc((b.endDate||'').slice(5))} 퇴실`);
+        const sub=isStart?`${esc(uh(b))} · ${nights}박${b.keyNo?' · 키 '+esc(b.keyNo):''}`:`${esc(uh(b))} · ${esc((b.endDate||'').slice(5))} 퇴실`;
         const dim=q&&!match(b)?' style="opacity:.25"':'';
-        return `<button type="button" class="gchip st-${esc(b.status)} ${pos}${cont} ${last&&!first?'out':''}" data-act="bk-edit" data-id="${esc(b.id)}"${dim}><b>${label} · ${esc(b.name||b.contact||'')}</b><small>${sub}</small></button>`;
+        return `<div class="gchip st-${esc(b.status)} ${pos}${cont}" role="button" tabindex="0" data-act="gs-step" data-id="${esc(b.id)}" title="${esc(NEXT[b.status]||'')}"${dim}><b>${esc(STL[b.status]||b.status)} · ${esc(b.name||b.contact||'')}</b><small>${sub}</small><button type="button" class="gedit" data-act="bk-edit" data-id="${esc(b.id)}" aria-label="수정">수정</button></div>`;
       }).join('');
       return `<td class="${d===T?'gtoday':''}">${chips}</td>`;
     };
     const rows=G_ROOMS.map(r=>`<tr><th class="grm" scope="row">${esc(r)}</th>${days.map(d=>cell(r,d)).join('')}</tr>`).join('');
     el.innerHTML=stat+warn+(q?'':todos)+`<div class="card"><div class="tw" style="overflow:auto"><table class="gtbl"><thead><tr><th class="grm">호실</th>${head}</tr></thead><tbody>${rows}</tbody></table></div></div>
-      <div class="gleg"><span><i style="background:var(--info-soft)"></i>예약</span><span><i style="background:var(--warn-soft)"></i>키 수령(이용 중)</span><span><i style="background:var(--ok-soft)"></i>반납 완료</span><span>퇴실일에는 점선 칸으로 표시됩니다. 같은 날 퇴실과 입실이 겹치면 한 칸에 둘 다 보입니다.</span><span>빈 칸을 누르면 그 호실·날짜로 예약을 추가합니다.</span></div>`;
+      <div class="gleg"><span><i style="background:var(--info-soft)"></i>예약</span><span><i style="background:var(--warn-soft)"></i>키 수령(이용 중)</span><span><i style="background:var(--ok-soft)"></i>반납 완료</span><span>숙박하는 날만 표시되고 퇴실일 칸은 비어 있습니다.</span><span>예약을 누르면 키 수령 → 한 번 더 누르면 반납 완료, 빈 칸을 누르면 예약 추가</span></div>`;
   }
 };
 
@@ -1585,6 +1592,10 @@ const ACTIONS={
   'bk-new':a=>{if(requireName())bkForm(null,a.dataset.fac);},
   'bk-edit':a=>{const r=byId('bookings',a.dataset.id);if(r)bkForm(r);},
   'gs-day':a=>{const n=Number(a.dataset.n);UI.guest.date=n===0?todayStr():addDays(UI.guest.date,n);const i=$('#gsDate');if(i)i.value=UI.guest.date;VIEWS.guest.update();},
+  'gs-step':a=>{const b=byId('bookings',a.dataset.id);if(!b)return;
+    if(b.status==='예약')ACTIONS['bk-q']({dataset:{id:b.id,to:'이용중'}});
+    else if(b.status==='이용중')ACTIONS['bk-q']({dataset:{id:b.id,to:'완료'}});
+    else bkForm(b);},
   'gs-days':a=>{UI.guest.days=Number(a.dataset.n);VIEWS.guest.update();},
   'gs-new':a=>{if(!requireName())return;const d=a.dataset.date;bkForm(null,'게스트룸',{date:d,endDate:addDays(d,1),resource:a.dataset.room});},
   'bk-day':a=>{const n=Number(a.dataset.n);UI.bookings.date=n===0?todayStr():addDays(UI.bookings.date,n);const i=$('#bkDate');if(i)i.value=UI.bookings.date;VIEWS.bookings.update();},
