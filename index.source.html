@@ -1005,7 +1005,7 @@ function bkForm(rec,fac,preset){
       const F=FAC[v.facility];
       const l=[{k:'facility',label:'시설',type:'select',opts:Object.keys(FAC),reload:true,req:true},{k:'date',label:F.timed?'이용일':'입실일',type:'date',req:true}];
       if(!F.timed)l.push({k:'endDate',label:'퇴실일',type:'date',req:true});
-      else{l.push({k:'start',label:'시작 시간 (정시)',type:'time',step:3600,req:true});l.push({k:'_hrs',label:'이용 시간',type:'select',opts:[['1','1시간'],['2','2시간'],['3','3시간'],['4','4시간'],['5','5시간'],['6','6시간']]});l.push({k:'end',label:v.facility==='GDR'?'종료 시간 (1시간=50분)':'종료 시간 (자동, 직접 수정 가능)',type:'time',step:v.facility==='GDR'?600:(v.facility==='스터디룸'?3600:900),req:true});}
+      else{{const hs=[['','시간 선택']];for(let h=6;h<=23;h++)hs.push([String(h).padStart(2,'0')+':00',String(h).padStart(2,'0')+':00']);if(v.start&&!hs.some(x=>x[0]===v.start))hs.push([v.start,v.start]);l.push({k:'start',label:'시작 시간 (정시)',type:'select',opts:hs,req:true});}l.push({k:'_hrs',label:'이용 시간',type:'select',opts:[['1','1시간'],['2','2시간'],['3','3시간'],['4','4시간'],['5','5시간'],['6','6시간']]});l.push({k:'end',label:v.facility==='GDR'?'종료 시간 (1시간=50분)':'종료 시간 (자동, 직접 수정 가능)',type:'time',step:v.facility==='GDR'?600:(v.facility==='스터디룸'?3600:900),req:true});}
       if(F.resources)l.push({k:'resource',label:v.facility==='게스트룸'?'호실':'룸',type:'select',opts:F.resources,req:true});
       if(F.seat)l.push({k:'resource',label:'좌석번호',type:'number',min:1,req:true});
       if(F.keys)l.push({k:'keyNo',label:'게스트룸 키',type:'select',opts:[['','선택 안 함'],...F.keys]});
