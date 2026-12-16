@@ -678,8 +678,8 @@ function staffDlg(){
 
 /* ============ UI state ============ */
 const UI={
-  worklog:{q:'',cat:'',shift:'',days:14},
-  adminlog:{q:'',cat:'',shift:'',days:14},
+  worklog:{q:'',cat:'',shift:'',from:'',to:'',days:14},
+  adminlog:{q:'',cat:'',shift:'',from:'',to:'',days:14},
   complaints:{q:'',status:'',type:''},
   bookings:{date:todayStr(),q:''},
   guest:{date:todayStr(),days:4},
@@ -762,18 +762,19 @@ VIEWS.worklog={
       <input class="search" type="search" ${bind(WN(),'q')} value="${esc(U.q)}" placeholder="내용·작성자 검색" aria-label="일지 검색">
       <select ${bind(WN(),'cat')} aria-label="분류"><option value="">분류 전체</option>${WL_CATS.map(c=>`<option value="${c}" ${U.cat===c?'selected':''}>${c}</option>`).join('')}</select>
       ${WD()==='info'?`<select ${bind(WN(),'shift')} aria-label="근무조"><option value="">오전·오후</option><option value="오전" ${U.shift==='오전'?'selected':''}>오전만</option><option value="오후" ${U.shift==='오후'?'selected':''}>오후만</option></select>`:''}
-      <span class="grow"></span><button class="btn primary" type="button" data-act="wl-new">+ 기록 추가</button></div><div id="res"></div>`;
+      <span class="grow"></span><button class="btn primary" type="button" data-act="wl-new">+ 기록 추가</button></div>
+    <div class="toolbar" style="margin-top:6px"><span class="muted small">이전 기록 찾기</span><input type="date" ${bind(WN(),'from')} value="${esc(U.from)}" aria-label="시작일"><span class="muted small">~</span><input type="date" ${bind(WN(),'to')} value="${esc(U.to)}" aria-label="종료일"><button class="btn sm" type="button" data-act="wl-range" data-r="7">최근 7일</button><button class="btn sm" type="button" data-act="wl-range" data-r="30">최근 30일</button><button class="btn sm" type="button" data-act="wl-range" data-r="month">이번 달</button><button class="btn sm" type="button" data-act="wl-range" data-r="">기간 해제</button></div></div></div><div id="res"></div>`;
     this.update();
   },
   update(){
     const U=WU(),q=U.q.trim().toLowerCase(),T=todayStr();const el=$('#res');if(!el)return;
     const all=[...DATA.worklog.values()].filter(e=>(e.dept||'info')===WD());
     const unack=all.filter(e=>e.handover&&!e.ackAt).length;
-    const items=all.filter(e=>(!U.cat||e.category===U.cat)&&(!U.shift||e.shift===U.shift)&&(!q||`${e.text} ${e.author} ${e.category}`.toLowerCase().includes(q)));
+    const items=all.filter(e=>(!U.cat||e.category===U.cat)&&(!U.shift||e.shift===U.shift)&&(!U.from||e.date>=U.from)&&(!U.to||e.date<=U.to)&&(!q||`${e.text} ${e.author} ${e.category}`.toLowerCase().includes(q)));
     const by={};items.forEach(e=>(by[e.date]=by[e.date]||[]).push(e));
-    const filtered=U.q||U.cat||U.shift;
+    const filtered=U.q||U.cat||U.shift||U.from||U.to;
     if(!filtered&&!by[T])by[T]=[];
-    const dates=Object.keys(by).sort().reverse();const shown=dates.slice(0,U.days);
+    const dates=Object.keys(by).sort().reverse();const shown=(U.from||U.to)?dates:dates.slice(0,U.days);
     const one=list=>{const rows=list.slice().sort((a,b)=>(a.createdAt||0)-(b.createdAt||0));return `<div class="lane"><h4><span>기록</span><span>${rows.length?rows.length+'건':''}</span></h4>${rows.length?rows.map(entryHtml).join(''):'<div class="none">기록 없음</div>'}</div>`;};
     const lane=(list,shift)=>{
       const rows=list.filter(e=>e.shift===shift).sort((a,b)=>(a.createdAt||0)-(b.createdAt||0));
@@ -1785,6 +1786,9 @@ const ACTIONS={
   'sa-prev':()=>{const r=saOut().sort((a,b)=>String(a.date).localeCompare(String(b.date)))[0];if(r){UI.sauna.date=r.date;const i=$('#saDate');if(i)i.value=r.date;VIEWS.sauna.update();}},
   'wl-new':()=>{if(requireName())wlForm(null);},
   'wl-edit':a=>{const r=byId('worklog',a.dataset.id);if(r)wlForm(r);},
+  'wl-range':el=>{const U=WU(),r=el.dataset.r,T=todayStr();
+    if(r==='')U.from=U.to='';else if(r==='month'){U.from=T.slice(0,8)+'01';U.to=T;}else{U.from=addDays(T,-(Number(r)-1));U.to=T;}
+    VIEWS[cur].mount($('#view'));},
   'wl-more':()=>{UI.worklog.days+=14;VIEWS.worklog.update();},
   'cp-new':()=>{if(requireName())cpForm(null);},
   'cp-edit':a=>{const r=byId('complaints',a.dataset.id);if(r)cpForm(r);},
