@@ -971,6 +971,11 @@ VIEWS.guest={
 
 function bkAutoFee(v){
   const F=FAC[v.facility];if(!F)return '';
+  if(v.facility==='게스트룸'&&v.date&&v.endDate&&v.endDate>v.date){
+    const sp=xlSet('pricing');const P={...XL_PRICE0,...(sp.prices||{})};
+    const hol=new Set(String(sp.holidays!=null?sp.holidays:XL_HOL0).split(/[\s,]+/));
+    let t=0,d=v.date;for(let i=0;i<60&&d<v.endDate;i++){const w=parseYmd(d).getDay();t+=(w===5||w===6||hol.has(d))?P.we:P.wk;d=addDays(d,1);}
+    return String(t);}
   if(v.start&&v.end){const h=(toMin(v.end)-toMin(v.start))/60;if(h>0){
     if(v.facility==='스터디룸')return String(Math.ceil(h/2-1e-9)*3000);
     if(v.facility==='스크린룸'||v.facility==='GDR')return String(Math.ceil(h-1e-9)*F.fee);}}
@@ -993,6 +998,7 @@ function bkForm(rec,fac,preset){
   const f0=fac||'스크린룸';
   const blank=f=>({facility:f,date:UI.bookings.date,endDate:addDays(UI.bookings.date,1),start:'',end:'',resource:FAC[f].resources?FAC[f].resources[0]:(FAC[f].seat?'1':''),name:'',building:'',unit:'',contact:'',people:'',keyNo:'',fee:String(FAC[f].fee),status:'예약',erp:false,note:'',_feeAuto:true});
   const vals=rec?{...rec,fee:String(rec.fee??'')}:{...blank(f0),...(preset||{})};
+  if(isNew){vals._feeAuto=true;if(vals.facility==='게스트룸')vals.fee=bkAutoFee(vals);}
   if(vals.start&&vals.end){const d=toMin(vals.end)-toMin(vals.start);vals._hrs=String(Math.min(6,Math.max(1,Math.ceil((d+(vals.facility==='GDR'?10:0))/60-1e-9))));}else vals._hrs='1';
   openForm({title:isNew?'예약 추가':'예약 수정',sub:isNew?'':`${rec.facility} · ${rec.name}`,vals,
     fields:v=>{
@@ -1013,6 +1019,7 @@ function bkForm(rec,fac,preset){
     onChange:(k,v,set)=>{
       if(k==='facility'){const F=FAC[v.facility];if(v.start){v.end=bkEnd(v.facility,v.start,v._hrs);set('end',v.end);}set('resource',F.resources?F.resources[0]:(F.seat?'1':''));v.keyNo='';v.status='예약';v._feeAuto=true;set('fee',bkAutoFee(v));}
       else if(k==='fee'){v._feeAuto=false;}
+      else if((k==='date'||k==='endDate')&&v.facility==='게스트룸'&&v._feeAuto){set('fee',bkAutoFee(v));}
       else if(k==='start'||k==='_hrs'){if(v.start){v.end=bkEnd(v.facility,v.start,v._hrs);set('end',v.end);}if(v._feeAuto)set('fee',bkAutoFee(v));}
       else if(k==='end'){const d=toMin(v.end)-toMin(v.start);if(d>0){const h=Math.max(1,Math.ceil((d+(v.facility==='GDR'?10:0))/60-1e-9));v._hrs=String(Math.min(6,h));set('_hrs',v._hrs);}if(v._feeAuto)set('fee',bkAutoFee(v));}
     },
@@ -1331,7 +1338,7 @@ function exportDlg(){
 
 /* ---- 관리비 부과용 엑셀 내려받기 (관리소 제출 양식) ---- */
 const XL_URL='https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js';
-const XL_PRICE0={sauna:4000,screen:6000,gdr:3000,study:3000,wk:30000,we:30000};
+const XL_PRICE0={sauna:4000,screen:6000,gdr:3000,study:3000,wk:30000,we:40000};
 const XL_HOL0='2026-01-01,2026-02-16,2026-02-17,2026-02-18,2026-03-01,2026-03-02,2026-05-05,2026-05-24,2026-05-25,2026-06-03,2026-06-06,2026-08-15,2026-08-17,2026-09-24,2026-09-25,2026-09-26,2026-10-03,2026-10-05,2026-10-09,2026-12-25,2027-01-01';
 const XL_G0={sender:'주식회사 스포이즘',receiver:'부평 더샵 센트럴시티 아파트 관리사무소',manager:'관리소장님',center:'',ceo:'',address:'',tel:'',email:'',docno:''};
 const XL_CATS=[
