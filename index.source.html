@@ -892,7 +892,7 @@ VIEWS.bookings={
   mount(el){
     const U=UI.bookings;
     el.innerHTML=`<div class="toolbar"><button type="button" class="btn" data-act="bk-day" data-n="-1" aria-label="전날">◀</button><input type="date" id="bkDate" ${bind('bookings','date')} value="${esc(U.date)}" aria-label="날짜"><button type="button" class="btn" data-act="bk-day" data-n="1" aria-label="다음 날">▶</button><button type="button" class="btn" data-act="bk-day" data-n="0">오늘</button>
-      <input class="search" type="search" ${bind('bookings','q')} value="${esc(U.q)}" placeholder="이름·동호수 검색 (전체 기간)" aria-label="예약 검색"><span class="grow"></span><button class="btn" type="button" data-act="bk-export">표로 내보내기</button><button class="btn primary" type="button" data-act="bk-new">+ 예약 추가</button></div><div id="res"></div>`;
+      <input class="search" type="search" ${bind('bookings','q')} value="${esc(U.q)}" placeholder="이름·동호수 검색 (전체 기간)" aria-label="예약 검색"><span class="grow"></span><button class="btn" type="button" data-act="xl-open" data-pre="bookings">관리비 엑셀</button><button class="btn" type="button" data-act="bk-export">표로 내보내기</button><button class="btn primary" type="button" data-act="bk-new">+ 예약 추가</button></div><div id="res"></div>`;
     this.update();
   },
   update(){
@@ -921,7 +921,7 @@ VIEWS.guest={
     const U=UI.guest;
     el.innerHTML=`<div class="toolbar"><button type="button" class="btn" data-act="gs-day" data-n="-1" aria-label="하루 앞">◀</button><input type="date" id="gsDate" ${bind('guest','date')} value="${esc(U.date)}" aria-label="시작 날짜"><button type="button" class="btn" data-act="gs-day" data-n="1" aria-label="하루 뒤">▶</button><button type="button" class="btn" data-act="gs-day" data-n="0">오늘</button>
       <div class="seg" role="group" aria-label="보는 기간">${[3,4,7].map(n=>`<button type="button" data-act="gs-days" data-n="${n}" aria-pressed="${U.days===n}">${n}일</button>`).join('')}</div>
-      <input class="search" type="search" ${bind('guest','q')} value="${esc(U.q||'')}" placeholder="이름·동호수 검색" aria-label="게스트룸 검색"><span class="grow"></span><button class="btn primary" type="button" data-act="bk-new" data-fac="게스트룸">+ 예약 추가</button></div><div id="res"></div>`;
+      <input class="search" type="search" ${bind('guest','q')} value="${esc(U.q||'')}" placeholder="이름·동호수 검색" aria-label="게스트룸 검색"><span class="grow"></span><button class="btn" type="button" data-act="xl-open" data-pre="guest">관리비 엑셀</button><button class="btn primary" type="button" data-act="bk-new" data-fac="게스트룸">+ 예약 추가</button></div><div id="res"></div>`;
     this.update();
   },
   update(){
@@ -1199,7 +1199,7 @@ VIEWS.sauna={
         <input id="qs_bd" placeholder="동" style="width:62px" aria-label="동"><input id="qs_unit" placeholder="호" style="width:70px" aria-label="호">
         <button class="btn primary" type="button" data-act="sa-add">불출</button></div></div></div>
       <div class="toolbar"><button type="button" class="btn" data-act="sa-day" data-n="-1" aria-label="전날">◀</button><input type="date" ${bind('sauna','date')} id="saDate" value="${esc(U.date)}" aria-label="날짜"><button type="button" class="btn" data-act="sa-day" data-n="1" aria-label="다음 날">▶</button><button type="button" class="btn" data-act="sa-day" data-n="0">오늘</button>
-      <input class="search" type="search" ${bind('sauna','q')} value="${esc(U.q)}" placeholder="이름·키 번호·동호수 검색 (전체 기간)" aria-label="사우나 검색"></div>
+      <input class="search" type="search" ${bind('sauna','q')} value="${esc(U.q)}" placeholder="이름·키 번호·동호수 검색 (전체 기간)" aria-label="사우나 검색"><span class="grow"></span><button class="btn" type="button" data-act="xl-open" data-pre="sauna">관리비 엑셀</button></div>
       <div class="toolbar" id="saFilters" role="group" aria-label="필터"></div><div id="res"></div>`;
     $$('#qs_key,#qs_name,#qs_contact,#qs_bd,#qs_unit').forEach(i=>i.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();ACTIONS['sa-add']();}}));
     const gs=$('#qs_g');const gc=()=>{gs.className='gsel-'+gs.value;};gs.addEventListener('change',gc);gc();
@@ -1318,6 +1318,89 @@ function exportDlg(){
     if(e.target.id==='ex_close')close();
     if(e.target.id==='ex_copy'){const ta=$('#ex_txt',scrim);ta.focus();ta.select();let ok=false;try{await navigator.clipboard.writeText(ta.value);ok=true;}catch(err){try{ok=document.execCommand('copy');}catch(e2){}}
       toast(ok?'복사했습니다. 엑셀이나 구글시트에 붙여넣으세요.':'자동 복사가 막혀 있습니다. 선택된 내용을 Ctrl+C로 복사해 주세요.');}
+  });
+  document.addEventListener('keydown',onKey);draw();document.body.appendChild(scrim);
+}
+
+/* ---- 관리비 부과용 엑셀 내려받기 ---- */
+const XL_URL='https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';
+function xlsxDlg(pre){
+  const opener=document.activeElement;const scrim=document.createElement('div');scrim.className='scrim';
+  const base=(pre==='sauna'?UI.sauna.date:pre==='guest'?UI.guest.date:UI.bookings.date)||todayStr();
+  let fee0='';try{fee0=localStorage.getItem('ops_sauna_fee')||'';}catch(e){}
+  const st={month:base.slice(0,7),fee:fee0,use:{sauna:pre==='sauna',screen:pre==='bookings',gdr:pre==='bookings',study:pre==='bookings',guest:pre==='guest'}};
+  if(!pre||!Object.values(st.use).some(Boolean))Object.keys(st.use).forEach(k=>st.use[k]=true);
+  const FACMAP={screen:'스크린룸',gdr:'GDR',study:'스터디룸',guest:'게스트룸'};
+  const close=()=>{scrim.remove();document.removeEventListener('keydown',onKey);try{opener&&opener.focus();}catch(e){}};
+  const onKey=e=>{if(e.key==='Escape')close();};
+  const gather=()=>{
+    const m=st.month;
+    const sa=st.use.sauna?[...DATA.sauna.values()].filter(r=>!r.sample&&String(r.date).startsWith(m)&&r.pass==='일일').sort((a,b)=>String(a.date).localeCompare(String(b.date))||(a.createdAt||0)-(b.createdAt||0)):[];
+    const names=Object.keys(FACMAP).filter(k=>st.use[k]).map(k=>FACMAP[k]);
+    const bk=[...DATA.bookings.values()].filter(b=>!b.sample&&FAC[b.facility]&&names.includes(b.facility)&&String(b.date).startsWith(m)&&b.status!=='취소'&&b.status!=='결석').sort((a,b)=>String(a.date).localeCompare(String(b.date))||String(a.start||'').localeCompare(String(b.start||'')));
+    const fee=num(st.fee);
+    const noUh=sa.filter(r=>!String(r.building||'').trim()||!String(r.unit||'').trim()).length+bk.filter(b=>!String(b.building||'').trim()||!String(b.unit||'').trim()).length;
+    const total=(fee?fee*sa.length:0)+bk.reduce((t,b)=>t+num(b.fee),0);
+    return {sa,bk,names,fee,noUh,total};
+  };
+  let drawing=false;
+  const draw=()=>{if(drawing)return;drawing=true;try{drawX();}finally{drawing=false;}};
+  const drawX=()=>{const g=gather();const cnt=f=>g.bk.filter(b=>b.facility===f).length;
+    const ck=(k,l,n)=>`<label class="chk"><input type="checkbox" data-k="${k}" ${st.use[k]?'checked':''}> ${l} <span class="muted small">${n}건</span></label>`;
+    scrim.innerHTML=`<div class="dlg" role="dialog" aria-modal="true" aria-labelledby="xlT"><header><h2 id="xlT">관리비 부과용 엑셀 내려받기</h2><p>선택한 달의 이용 내역을 동·호별로 모아 엑셀(.xlsx) 파일로 저장합니다. 취소·결석 건은 제외됩니다.</p></header>
+    <div class="fgrid"><div class="field"><label for="xl_m">대상 월</label><input id="xl_m" type="month" value="${esc(st.month)}"></div>
+    <div class="field"><label for="xl_fee">일일 사우나 이용료 (원, 1회)</label><input id="xl_fee" inputmode="numeric" value="${esc(st.fee)}" placeholder="비워 두면 금액 칸이 빈칸"><small>입력한 금액은 이 PC에 기억됩니다.</small></div>
+    <div class="field full"><label>포함할 항목</label><div style="display:flex;flex-wrap:wrap;gap:6px 18px">${ck('sauna','일일 사우나',st.use.sauna?g.sa.length:[...DATA.sauna.values()].filter(r=>!r.sample&&String(r.date).startsWith(st.month)&&r.pass==='일일').length)}${ck('screen','스크린룸',cnt('스크린룸')||0)}${ck('gdr','GDR',cnt('GDR')||0)}${ck('study','스터디룸',cnt('스터디룸')||0)}${ck('guest','게스트룸',cnt('게스트룸')||0)}</div></div>
+    <div class="field full"><div class="callout" style="margin:0"><span>${st.month} · 사우나 일일 <b>${g.sa.length}</b>건 · 시설 예약 <b>${g.bk.length}</b>건 · 금액 합계 <b>${g.total.toLocaleString('ko-KR')}</b>원${g.noUh?` · <b style="color:var(--bad)">동·호가 비어 있는 기록 ${g.noUh}건</b> (엑셀에서 동·호가 비어 있거나 '(미입력)'으로 나옵니다)`:''}</span></div>
+    <small>게스트룸은 입실일이 속한 달로 계산하고, 금액은 예약에 입력된 요금 그대로입니다. 샘플 기록은 제외됩니다.</small></div></div>
+    <footer><span class="sp"></span><button type="button" class="btn" id="xl_close">닫기</button><button type="button" class="btn primary" id="xl_go" ${g.sa.length+g.bk.length?'':'disabled'}>엑셀 파일 저장</button></footer></div>`;};
+  scrim.addEventListener('mousedown',e=>{if(e.target===scrim)close();});
+  scrim.addEventListener('input',e=>{if(e.target.id==='xl_fee'){st.fee=e.target.value.replace(/[^\d]/g,'');try{localStorage.setItem('ops_sauna_fee',st.fee);}catch(_){}
+    draw();const n=$('#xl_fee',scrim);if(n){n.focus();n.setSelectionRange(n.value.length,n.value.length);}}});
+  scrim.addEventListener('change',e=>{const t=e.target;if(drawing||t.id==='xl_fee')return;
+    if(t.id==='xl_m'&&t.value)st.month=t.value;
+    if(t.dataset&&t.dataset.k)st.use[t.dataset.k]=t.checked;
+    const id=t.id;draw();if(id){const n=$('#'+id,scrim);if(n)n.focus();}});
+  scrim.addEventListener('click',async e=>{
+    if(e.target.id==='xl_close')close();
+    if(e.target.id==='xl_go'){
+      const btn=e.target;btn.disabled=true;btn.textContent='만드는 중…';
+      try{
+        if(!window.XLSX)await loadScript(XL_URL);
+        const g=gather();const X=window.XLSX;const wb=X.utils.book_new();
+        const uhKey=r=>`${String(r.building||'').trim()}|${String(r.unit||'').trim()}`;
+        // 상세 시트용 행
+        const saRows=g.sa.map(r=>[r.date,r.name||'',r.building||'',r.unit||'',r.contact||'',r.keyNo||'',g.fee||'',r.note||'']);
+        const mkBk=list=>list.map(b=>{const F=FAC[b.facility];return [b.date,b.facility,b.resource||'',F.timed?`${b.start||''}~${b.end||''}`:`${b.date}~${b.endDate||''}`,F.timed?'':Math.round((parseYmd(b.endDate||b.date)-parseYmd(b.date))/86400000),b.name||'',b.building||'',b.unit||'',b.contact||'',b.people||'',num(b.fee),(BK_LABEL[F.mode]||{})[b.status]||b.status,b.note||''];});
+        // 합계 시트
+        const map=new Map();const slot=(r)=>{const k=uhKey(r);if(!map.has(k))map.set(k,{b:String(r.building||'').trim(),u:String(r.unit||'').trim(),sa:0,f:{}});return map.get(k);};
+        g.sa.forEach(r=>{slot(r).sa++;});g.bk.forEach(b=>{const o=slot(b);const f=o.f[b.facility]||(o.f[b.facility]={n:0,amt:0});f.n++;f.amt+=num(b.fee);});
+        const head=['동','호'];if(st.use.sauna)head.push('일일 사우나 횟수','일일 사우나 금액');g.names.forEach(n=>head.push(n+' 횟수',n+' 금액'));head.push('합계 금액');
+        const keys=[...map.values()].sort((a,b)=>String(a.b).localeCompare(String(b.b),'ko',{numeric:true})||String(a.u).localeCompare(String(b.u),'ko',{numeric:true}));
+        const tot=head.map(()=>0);
+        const body=keys.map(o=>{const row=[o.b||'(미입력)',o.u||'(미입력)'];let sum=0,i=2;
+          if(st.use.sauna){const amt=g.fee?g.fee*o.sa:'';row.push(o.sa||'',amt);tot[i]+=o.sa;tot[i+1]+=num(amt);sum+=num(amt);i+=2;}
+          g.names.forEach(n=>{const f=o.f[n]||{n:0,amt:0};row.push(f.n||'',f.amt||'');tot[i]+=f.n;tot[i+1]+=f.amt;sum+=f.amt;i+=2;});
+          row.push(sum);tot[i]+=sum;return row;});
+        const totRow=head.map((_,i)=>i===0?'합계':i===1?'':tot[i]);
+        const ws0=X.utils.aoa_to_sheet([head,...body,totRow]);
+        ws0['!cols']=head.map((h,i)=>({wch:i<2?10:15}));
+        wb.SheetNames.push('동호별 합계');wb.Sheets['동호별 합계']=ws0;
+        const addSheet=(name,hd,rows,widths)=>{const ws=X.utils.aoa_to_sheet([hd,...rows]);ws['!cols']=widths.map(w=>({wch:w}));wb.SheetNames.push(name);wb.Sheets[name]=ws;return ws;};
+        if(st.use.sauna)addSheet('일일 사우나',['이용일','이용자','동','호','연락처','키 번호','이용료','비고'],saRows,[12,12,8,8,16,9,10,20]);
+        const facBk=g.bk.filter(b=>b.facility!=='게스트룸');if(['screen','gdr','study'].some(k=>st.use[k]))addSheet('시설 예약',['이용일','시설','룸·좌석','시간','박수','이용자','동','호','연락처','인원','요금','상태','비고'],mkBk(facBk),[12,10,9,14,6,12,8,8,16,6,10,10,20]);
+        if(st.use.guest)addSheet('게스트룸',['입실일','시설','호실','기간','박수','이용자','동','호','연락처','인원','요금','상태','비고'],mkBk(g.bk.filter(b=>b.facility==='게스트룸')),[12,10,9,24,6,12,8,8,16,6,10,10,20]);
+        // 금액 서식, 동·호 미입력 빨간 글자
+        wb.SheetNames.forEach(n=>{const ws=wb.Sheets[n];const rg=X.utils.decode_range(ws['!ref']);
+          for(let R=1;R<=rg.e.r;R++)for(let C=0;C<=rg.e.c;C++){const c=ws[X.utils.encode_cell({r:R,c:C})];if(!c)continue;const h=(ws[X.utils.encode_cell({r:0,c:C})]||{}).v||'';if(typeof c.v==='number'&&/금액|요금|이용료/.test(String(h)))c.z='#,##0';}});
+        const out=X.write(wb,{bookType:'xlsx',type:'array'});
+        let dl=null;try{dl=await claude.use('downloads');}catch(_){}
+        if(!dl){toast('이 화면에서는 파일 저장을 쓸 수 없습니다.');btn.disabled=false;btn.textContent='엑셀 파일 저장';return;}
+        await dl.save({filename:`관리비 부과 자료 ${st.month}.xlsx`,data:new Blob([out],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'})});
+        toast('엑셀 파일을 저장했습니다.');
+      }catch(err){toast(err&&err.code==='declined'?'저장을 취소했습니다.':'엑셀 파일을 만들지 못했습니다. 인터넷 연결을 확인해 주세요.');}
+      btn.disabled=false;btn.textContent='엑셀 파일 저장';
+    }
   });
   document.addEventListener('keydown',onKey);draw();document.body.appendChild(scrim);
 }
@@ -1599,6 +1682,7 @@ const ACTIONS={
   'bk-new':a=>{if(requireName())bkForm(null,a.dataset.fac);},
   'bk-edit':a=>{const r=byId('bookings',a.dataset.id);if(r)bkForm(r);},
   'gs-day':a=>{const n=Number(a.dataset.n);UI.guest.date=n===0?todayStr():addDays(UI.guest.date,n);const i=$('#gsDate');if(i)i.value=UI.guest.date;VIEWS.guest.update();},
+  'xl-open':a=>xlsxDlg(a.dataset.pre),
   'sa-f':a=>{const k=a.dataset.k;let v=a.dataset.v;if(k==='out')v=v==='true';UI.sauna[k]=v;VIEWS.sauna.update();},
   'sa-fclear':()=>{Object.assign(UI.sauna,{pass:'',gender:'',out:false});VIEWS.sauna.update();},
   'gs-step':a=>{const b=byId('bookings',a.dataset.id);if(!b)return;

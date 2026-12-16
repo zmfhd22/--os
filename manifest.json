@@ -14,6 +14,7 @@
   "public/logo_seal.png",
   "public/vendor/html2canvas.min.js",
   "public/vendor/jspdf.umd.min.js",
-  "public/vendor/pdf-lib.min.js"
+  "public/vendor/pdf-lib.min.js",
+  "public/vendor/xlsx.full.min.js"
  ]
 }
