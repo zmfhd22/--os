@@ -685,7 +685,7 @@ const UI={
   seats:{gender:'f',month:monthOf(todayStr()),q:''},
   billing:{month:'',q:'',filter:''},
   repairs:{q:'',status:''},
-  sauna:{date:todayStr(),q:''},
+  sauna:{date:todayStr(),q:'',pass:'',gender:'',out:false},
   drafts:{q:''},
   inspections:{q:''}
 };
@@ -1199,24 +1199,31 @@ VIEWS.sauna={
         <input id="qs_bd" placeholder="동" style="width:62px" aria-label="동"><input id="qs_unit" placeholder="호" style="width:70px" aria-label="호">
         <button class="btn primary" type="button" data-act="sa-add">불출</button></div></div></div>
       <div class="toolbar"><button type="button" class="btn" data-act="sa-day" data-n="-1" aria-label="전날">◀</button><input type="date" ${bind('sauna','date')} id="saDate" value="${esc(U.date)}" aria-label="날짜"><button type="button" class="btn" data-act="sa-day" data-n="1" aria-label="다음 날">▶</button><button type="button" class="btn" data-act="sa-day" data-n="0">오늘</button>
-      <input class="search" type="search" ${bind('sauna','q')} value="${esc(U.q)}" placeholder="이름·키 번호·동호수 검색 (전체 기간)" aria-label="사우나 검색"></div><div id="res"></div>`;
+      <input class="search" type="search" ${bind('sauna','q')} value="${esc(U.q)}" placeholder="이름·키 번호·동호수 검색 (전체 기간)" aria-label="사우나 검색"></div>
+      <div class="toolbar" id="saFilters" role="group" aria-label="필터"></div><div id="res"></div>`;
     $$('#qs_key,#qs_name,#qs_contact,#qs_bd,#qs_unit').forEach(i=>i.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();ACTIONS['sa-add']();}}));
     const gs=$('#qs_g');const gc=()=>{gs.className='gsel-'+gs.value;};gs.addEventListener('change',gc);gc();
     this.update();
   },
   update(){
     const U=UI.sauna,q=U.q.trim().toLowerCase();const el=$('#res');if(!el)return;
+    const fb=(k,v,l)=>`<button type="button" data-act="sa-f" data-k="${k}" data-v="${v}" aria-pressed="${String(U[k]===v)}">${l}</button>`;
+    const fbox=$('#saFilters');
+    if(fbox)fbox.innerHTML=`<span class="muted small">이용권</span><div class="seg">${fb('pass','','전체')}${fb('pass','정기','정기')}${fb('pass','일일','일일')}</div><span class="muted small" style="margin-left:8px">성별</span><div class="seg">${fb('gender','','전체')}${fb('gender','m','남')}${fb('gender','f','여')}</div><span class="muted small" style="margin-left:8px">키</span><div class="seg">${fb('out',false,'전체')}${fb('out',true,'미반납만')}</div>`;
+    const fon=!!(U.pass||U.gender||U.out);
+    const keep=r=>(!U.pass||r.pass===U.pass)&&(!U.gender||r.gender===U.gender)&&(!U.out||!r.returned);
+    const fnote=n=>fon?`<div class="callout"><span>필터 적용 중: ${[U.pass,U.gender==='m'?'남':U.gender==='f'?'여':'',U.out?'미반납만':''].filter(Boolean).join(' · ')} — ${n}건 표시</span><button class="btn sm" type="button" data-act="sa-fclear">필터 해제</button></div>`:'';
     const tbl=(rows,showDate)=>`<div class="tw"><table class="tbl"><thead><tr>${showDate?'<th>날짜</th>':''}<th>키</th><th>성별</th><th>이용자</th><th>연락처</th><th>이용권</th><th>동·호</th><th>키 반납</th><th>비고</th></tr></thead><tbody>${rows.map(r=>saRow(r,showDate)).join('')}</tbody></table></div>`;
     if(q){
-      const rows=[...DATA.sauna.values()].filter(r=>`${r.name} ${r.keyNo} ${r.building}/${r.unit} ${r.contact}`.toLowerCase().includes(q)).sort((a,b)=>String(b.date).localeCompare(String(a.date))).slice(0,200);
-      el.innerHTML=`<div class="card"><div class="card-h"><h2>검색 결과 ${rows.length}건</h2></div>${rows.length?tbl(rows,true):'<div class="empty">검색 결과가 없습니다.</div>'}</div>`;return;
+      const rows=[...DATA.sauna.values()].filter(r=>`${r.name} ${r.keyNo} ${r.building}/${r.unit} ${r.contact}`.toLowerCase().includes(q)).filter(keep).sort((a,b)=>String(b.date).localeCompare(String(a.date))).slice(0,200);
+      el.innerHTML=fnote(rows.length)+`<div class="card"><div class="card-h"><h2>검색 결과 ${rows.length}건</h2></div>${rows.length?tbl(rows,true):'<div class="empty">검색 결과가 없습니다.</div>'}</div>`;return;
     }
     const d=U.date;const day=[...DATA.sauna.values()].filter(r=>r.date===d).sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));
     const prev=saOut().filter(r=>r.date<todayStr()).sort((a,b)=>String(a.date).localeCompare(String(b.date)));
-    const c=p=>day.filter(r=>r.pass===p).length;
+    const c=p=>day.filter(r=>r.pass===p).length;const dayF=day.filter(keep);
     el.innerHTML=(prev.length?`<div class="callout"><span>지난 날짜에 키를 반납하지 않은 건이 ${prev.length}건 있습니다. ${prev.slice(0,6).map(r=>`${esc(r.date.slice(5))} ${r.gender==='f'?'여':'남'}${esc(r.keyNo)} ${esc(r.name||r.contact||'')}`).join(', ')}${prev.length>6?' 외':''}</span><button class="btn sm" type="button" data-act="sa-prev">보기</button></div>`:'')+
       `<p class="muted" style="margin:-2px 0 10px">${esc(fmtLong(d))}${d===todayStr()?' · 오늘':''}</p><div class="stat"><span>정기 <b>${c('정기')}</b></span><span>일일 <b>${c('일일')}</b></span><span>미반납 <b>${day.filter(r=>!r.returned).length}</b></span><span>전체 <b>${day.length}</b></span></div>`+
-      `<div class="card">${day.length?tbl(day,false):'<div class="empty">이 날 불출 기록이 없습니다.</div>'}</div>`;
+      fnote(dayF.length)+`<div class="card">${dayF.length?tbl(dayF,false):`<div class="empty">${day.length?'조건에 맞는 기록이 없습니다.':'이 날 불출 기록이 없습니다.'}</div>`}</div>`;
   }
 };
 function saForm(rec){
@@ -1592,6 +1599,8 @@ const ACTIONS={
   'bk-new':a=>{if(requireName())bkForm(null,a.dataset.fac);},
   'bk-edit':a=>{const r=byId('bookings',a.dataset.id);if(r)bkForm(r);},
   'gs-day':a=>{const n=Number(a.dataset.n);UI.guest.date=n===0?todayStr():addDays(UI.guest.date,n);const i=$('#gsDate');if(i)i.value=UI.guest.date;VIEWS.guest.update();},
+  'sa-f':a=>{const k=a.dataset.k;let v=a.dataset.v;if(k==='out')v=v==='true';UI.sauna[k]=v;VIEWS.sauna.update();},
+  'sa-fclear':()=>{Object.assign(UI.sauna,{pass:'',gender:'',out:false});VIEWS.sauna.update();},
   'gs-step':a=>{const b=byId('bookings',a.dataset.id);if(!b)return;
     if(b.status==='예약')ACTIONS['bk-q']({dataset:{id:b.id,to:'이용중'}});
     else if(b.status==='이용중')ACTIONS['bk-q']({dataset:{id:b.id,to:'완료'}});
