@@ -15,6 +15,7 @@
   "public/vendor/html2canvas.min.js",
   "public/vendor/jspdf.umd.min.js",
   "public/vendor/pdf-lib.min.js",
-  "public/vendor/xlsx.full.min.js"
+  "public/vendor/xlsx.full.min.js",
+  "public/vendor/exceljs.min.js"
  ]
 }

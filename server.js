@@ -7,7 +7,7 @@ let cfg={port:3000,password:''};
 try{cfg={...cfg,...JSON.parse(fs.readFileSync(path.join(ROOT,'config.json'),'utf8'))};}catch(e){}
 if(process.env.PORT)cfg.port=+process.env.PORT;
 if(process.env.APP_PASSWORD!==undefined)cfg.password=process.env.APP_PASSWORD;
-const COLS=['worklog','complaints','bookings','seats','billing','repairs','sauna','staff','drafts','inspections'];
+const COLS=['worklog','complaints','bookings','seats','billing','repairs','sauna','staff','drafts','inspections','settings'];
 fs.mkdirSync(DATA,{recursive:true});fs.mkdirSync(BAK,{recursive:true});
 const db=new DatabaseSync(process.env.DB_FILE||path.join(DATA,'center.db'));
 db.exec(`PRAGMA journal_mode=WAL;

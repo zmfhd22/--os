@@ -398,7 +398,7 @@ let toastT;
 const toast=m=>{const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('on'),3400);};
 
 /* ============ store ============ */
-const COLS=['worklog','complaints','bookings','seats','billing','repairs','sauna','staff','drafts','inspections'];
+const COLS=['worklog','complaints','bookings','seats','billing','repairs','sauna','staff','drafts','inspections','settings'];
 const DATA={};COLS.forEach(c=>DATA[c]=new Map());
 const LOADED=new Set();
 let dbh=null,mode='loading'; // loading | live | demo
@@ -461,7 +461,7 @@ function demo(T){
   const base={sample:true,createdAt:Date.now(),updatedAt:Date.now(),updatedBy:'샘플'};
   const mk=(col,i,o)=>({id:`demo-${col}-${i}`,...base,...o});
   const ts=(n,h,m)=>{const x=parseYmd(d(n));x.setHours(h,m,0,0);return x.getTime();};
-  const out={worklog:[],complaints:[],bookings:[],seats:[],billing:[],repairs:[],sauna:[],staff:[],drafts:[],inspections:[]};
+  const out={worklog:[],complaints:[],bookings:[],seats:[],billing:[],repairs:[],sauna:[],staff:[],drafts:[],inspections:[],settings:[]};
   const wl=[
     {date:d(0),shift:'오전',category:'업무',author:'홍길동',text:'스터디룸 에어컨 가동 요청 3건을 관리사무소에 전달했습니다. 이용 시간대에는 인포로 요청해 달라고 안내했습니다.',handover:true,ackBy:'',ackAt:0,createdAt:ts(0,9,40)},
     {date:d(0),shift:'오후',category:'분실물',author:'김철수',text:'여자 사우나에서 방석 1개를 습득해 인포 뒤 선반에 보관했습니다. 분실자 연락을 기다리는 중입니다.',createdAt:ts(0,14,5)},
@@ -1236,7 +1236,7 @@ function saForm(rec){
 
 const blobToB64=b=>new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(String(r.result).split(',')[1]||'');r.onerror=rej;r.readAsDataURL(b);});
 const b64ToBlob=(b64,type)=>{const bin=atob(b64);const u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);return new Blob([u],{type});};
-const COL_NAMES={worklog:'업무일지',complaints:'민원일지',bookings:'예약',seats:'독서실 좌석',billing:'오부과 장부',repairs:'기구 AS',sauna:'사우나 명단',staff:'근무자',drafts:'기안서',inspections:'검수조서'};
+const COL_NAMES={settings:'설정',worklog:'업무일지',complaints:'민원일지',bookings:'예약',seats:'독서실 좌석',billing:'오부과 장부',repairs:'기구 AS',sauna:'사우나 명단',staff:'근무자',drafts:'기안서',inspections:'검수조서'};
 async function buildBackup(){
   const cols={};COLS.forEach(c=>{cols[c]=[...DATA[c].values()].filter(x=>!x.sample);});
   const files={};
@@ -1322,87 +1322,186 @@ function exportDlg(){
   document.addEventListener('keydown',onKey);draw();document.body.appendChild(scrim);
 }
 
-/* ---- 관리비 부과용 엑셀 내려받기 ---- */
-const XL_URL='https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';
+/* ---- 관리비 부과용 엑셀 내려받기 (관리소 제출 양식) ---- */
+const XL_URL='https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js';
+const XL_PRICE0={sauna:4000,screen:6000,gdr:3000,study:3000,wk:30000,we:40000};
+const XL_HOL0='2026-01-01,2026-02-16,2026-02-17,2026-02-18,2026-03-01,2026-03-02,2026-05-05,2026-05-24,2026-05-25,2026-06-03,2026-06-06,2026-08-15,2026-08-17,2026-09-24,2026-09-25,2026-09-26,2026-10-03,2026-10-05,2026-10-09,2026-12-25,2027-01-01';
+const XL_G0={sender:'주식회사 스포이즘',receiver:'부평 더샵 센트럴시티 아파트 관리사무소',manager:'관리소장님',center:'',ceo:'',address:'',tel:'',email:'',docno:''};
+const XL_CATS=[
+  {k:'guest',label:'게스트하우스',sheet:'게스트하우스',code:34,item:'게스트하우스',title:m=>`${m}월 게스트하우스 이용(부과) 내역`,sum:'게스트하우스 사용료 합계',w:[5.6,10.6,13,13.6,5.6,6,25.6,10.6,10.6,10.6,5.6,10.6]},
+  {k:'study',label:'스터디룸',sheet:'스터디룸',code:35,item:'스터디룸',title:m=>`${m}월 스터디룸 이용(부과) 내역`,sum:'스터디룸 사용료 합계'},
+  {k:'sauna',label:'일일사우나',sheet:'일일사우나',code:35,item:'일일사우나',title:m=>`${m}월 일일사우나 이용(부과) 내역`,sum:'일일사우나 사용료 합계'},
+  {k:'gdr',label:'GDR 스크린 타석',sheet:'GDR 스크린 타석',code:35,item:'GDR 스크린',title:m=>`${m}월 골프 GDR(부과) 내역`,sum:'GDR 사용료 합계'},
+  {k:'screen',label:'골프 스크린룸',sheet:'골프 스크린룸 예약',code:35,item:'골프 스크린룸',title:m=>`${m}월 골프 스크린룸(부과) 내역`,sum:'스크린룸 사용료 합계'}
+];
+const xlSet=id=>{const d=DATA.settings&&DATA.settings.get(id);return d||{};};
+function xlRows(month,P,hol){
+  const out={guest:[],study:[],sauna:[],gdr:[],screen:[]};
+  const nn=v=>{const t=String(v??'').trim();return /^\d+$/.test(t)?Number(t):t;};
+  const row=(r,date,amount)=>({date,name:String(r.name||r.contact||'').trim(),contact:String(r.contact||'').trim(),bd:nn(r.building),unit:nn(r.unit),amount});
+  [...DATA.sauna.values()].filter(r=>!r.sample&&r.pass==='일일'&&String(r.date).startsWith(month)).sort((a,b)=>String(a.date).localeCompare(String(b.date))||(a.createdAt||0)-(b.createdAt||0)).forEach(r=>out.sauna.push(row(r,r.date,P.sauna)));
+  [...DATA.bookings.values()].filter(b=>!b.sample&&FAC[b.facility]&&b.status!=='취소'&&b.status!=='결석').sort((a,b)=>String(a.date).localeCompare(String(b.date))||String(a.start||'').localeCompare(String(b.start||''))).forEach(b=>{
+    const f=b.facility;
+    if(f==='게스트룸'){
+      let d=b.date;const end=b.endDate||addDays(b.date,1);
+      while(d<end){if(d.startsWith(month)){const dow=parseYmd(d).getDay();const we=dow===5||dow===6||hol.has(d);out.guest.push(row(b,d,we?P.we:P.wk));}d=addDays(d,1);}
+      return;
+    }
+    if(!String(b.date).startsWith(month))return;
+    const h=Math.max(0,(toMin(b.end)-toMin(b.start))/60);
+    if(f==='스크린룸'){const n=Math.max(1,Math.ceil(h-1e-9));for(let i=0;i<n;i++)out.screen.push(row(b,b.date,P.screen));}
+    else if(f==='GDR'){const n=Math.max(1,Math.ceil(h-1e-9));for(let i=0;i<n;i++)out.gdr.push(row(b,b.date,P.gdr));}
+    else if(f==='스터디룸'){const n=Math.max(1,Math.ceil(h/2-1e-9));for(let i=0;i<n;i++)out.study.push(row(b,b.date,P.study));}
+  });
+  return out;
+}
+async function xlBuild(month,rows,use,G){
+  const E=window.ExcelJS;const wb=new E.Workbook();wb.creator='센터 OS';
+  const [Y,M]=month.split('-').map(Number);const mm=String(M).padStart(2,'0');const last=new Date(Y,M,0).getDate();
+  const F=(sz,b)=>({name:'맑은 고딕',size:sz,bold:!!b});
+  const thin={style:'thin'},med={style:'medium'};
+  const box=(c,s=thin)=>{c.border={left:s,right:s,top:s,bottom:s};};
+  const D=s=>{const [y,m,d]=s.split('-').map(Number);return new Date(Date.UTC(y,m-1,d));};
+  const cats=XL_CATS.filter(c=>use[c.k]);
+  // 공문 먼저 자리 확보
+  const gm=wb.addWorksheet('공문');const tot=wb.addWorksheet('총세대사용금액');
+  const sheetInfo={};
+  const agg=new Map();
+  for(const c of cats){
+    const ws=wb.addWorksheet(c.sheet);const rs=rows[c.k];
+    (c.w||[5.6,10.6,13,13.6,5.6,6,25.6,10.6,10.6,10.6,5.6,10.6]).forEach((w,i)=>ws.getColumn(i+1).width=w);
+    ws.getColumn(14).width=11;ws.getColumn(15).width=10.2;ws.getColumn(17).width=11;ws.getColumn(18).width=10.2;[20,21,22,23,24,25].forEach(i=>ws.getColumn(i).width=9);
+    ws.mergeCells('A1:L1');const t=ws.getCell('A1');t.value=c.title(M);t.font=F(16,true);t.alignment={horizontal:'center',vertical:'middle'};ws.getRow(1).height=30;
+    for(let i=1;i<=12;i++)box(ws.getCell(1,i),med);
+    const hd=['NO','신청일자','신청자','연락처','동','호수','이용종목','이용시작일','이용종료일','해지일','부과일수','부과액'];
+    hd.forEach((h,i)=>{const cl=ws.getCell(2,i+1);cl.value=h;cl.font=F(10,true);cl.alignment={horizontal:'center',vertical:'middle'};cl.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FFF2F2F2'}};box(cl);});
+    ['동호수','부과금액',null,'동호수','부과금액',null,'코드번호','동','호','세대구분','계산방법','부과금액'].forEach((h,i)=>{if(h){const cl=ws.getCell(2,14+i);cl.value=h;cl.font=F(10,true);cl.alignment={horizontal:'center'};}});
+    let r=3;const per=new Map();
+    for(const x of rs){
+      const dt=D(x.date);
+      const vals=[c.code,dt,x.name,x.contact,x.bd,x.unit,c.item,dt,dt,dt,1,x.amount];
+      vals.forEach((v,i)=>{const cl=ws.getCell(r,i+1);cl.value=v;cl.font=F(10);cl.alignment={horizontal:'center',vertical:'middle'};box(cl);if(i===1||i>=7&&i<=9)cl.numFmt='yyyy-mm-dd';if(i===11)cl.numFmt='#,##0';});
+      ws.getCell(r,14).value=`${x.bd}/${x.unit}`;ws.getCell(r,15).value=x.amount;
+      const k=`${x.bd}/${x.unit}`;per.set(k,(per.get(k)||0)+x.amount);
+      const g=agg.get(c.code+'|'+k)||{code:c.code,bd:x.bd,unit:x.unit,amt:0};g.amt+=x.amount;agg.set(c.code+'|'+k,g);
+      r++;
+    }
+    const lastData=r-1;
+    ws.mergeCells(r,1,r,11);const lab=ws.getCell(r,1);lab.value=c.sum;lab.font=F(10,true);lab.alignment={horizontal:'center',vertical:'middle'};
+    const sum=rs.reduce((t2,x)=>t2+x.amount,0);
+    const sc=ws.getCell(r,12);sc.value={formula:lastData>=3?`SUM(L3:L${lastData})`:'0',result:sum};sc.font=F(10,true);sc.numFmt='#,##0';sc.alignment={horizontal:'center'};
+    for(let i=1;i<=12;i++){box(ws.getCell(r,i),med);ws.getCell(r,i).fill={type:'pattern',pattern:'solid',fgColor:{argb:'FFFFFF00'}};}
+    let r2=3;[...per.entries()].sort((a,b)=>String(a[0]).localeCompare(String(b[0]),'ko',{numeric:true})).forEach(([k,v])=>{
+      const [bd,un]=k.split('/');ws.getCell(r2,17).value=k;ws.getCell(r2,18).value=v;
+      [c.code,bd,un,1,1,v].forEach((vv,i)=>{ws.getCell(r2,20+i).value=(i===1||i===2)&&/^\d+$/.test(vv)?Number(vv):vv;});r2++;});
+    sheetInfo[c.k]={name:c.sheet,row:r,sum};
+  }
+  // 총세대사용금액
+  tot.getColumn(1).width=9;tot.getColumn(2).width=9;tot.getColumn(3).width=9;tot.getColumn(4).width=9;tot.getColumn(5).width=9;tot.getColumn(6).width=13.6;tot.getColumn(8).width=9;tot.getColumn(9).width=29.1;
+  ['코드번호','동','호','세대구분','계산방법','금액'].forEach((h,i)=>{const cl=tot.getCell(1,i+1);cl.value=h;cl.font=F(11);cl.alignment={horizontal:'center',vertical:'middle'};cl.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FFDCDCDC'}};box(cl);});
+  const list=[...agg.values()].sort((a,b)=>a.code-b.code||String(a.bd).localeCompare(String(b.bd),'ko',{numeric:true})||String(a.unit).localeCompare(String(b.unit),'ko',{numeric:true}));
+  let tr=2;list.forEach(g=>{[g.code,String(g.bd),String(g.unit),1,1,g.amt].forEach((v,i)=>{const cl=tot.getCell(tr,i+1);cl.value=v;cl.font=F(11);cl.alignment={horizontal:'center',vertical:'middle'};box(cl);if(i===5)cl.numFmt='#,##0';});tr++;});
+  tot.mergeCells(tr,1,tr,5);tot.getCell(tr,1).value='시설이용료 합계';
+  const allSum=list.reduce((t2,g)=>t2+g.amt,0);
+  tot.getCell(tr,6).value={formula:list.length?`SUM(F2:F${tr-1})`:'0',result:allSum};tot.getCell(tr,6).numFmt='#,##0';
+  for(let i=1;i<=6;i++){const cl=tot.getCell(tr,i);cl.font=F(11,true);cl.alignment={horizontal:'center',vertical:'middle'};cl.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FFFFFF00'}};box(cl,med);}
+  [[ '코드번호','이용권'],[33,'독서실'],[34,'게스트하우스'],[35,'일일사우나, 스크린룸,스터디룸'],[37,'시설이용']].forEach((rw,i)=>{tot.getCell(2+i,8).value=rw[0];tot.getCell(2+i,9).value=rw[1];[8,9].forEach(cc=>{const cl=tot.getCell(2+i,cc);cl.font=F(11);cl.alignment={horizontal:'center'};box(cl);});});
+  // 공문
+  [4.2,3.4,8.43,8.8,8.43,8.43,8.43,8.43,11.6,8.8,8.43,8.43,4].forEach((w,i)=>gm.getColumn(i+1).width=w);
+  const hts={1:55.5,2:22.5,8:1.5,9:12,38:35.25,42:1.9,43:9.75};for(let i=1;i<=47;i++)gm.getRow(i).height=hts[i]||(i>=18&&i<=24||i===26?18:17.25);
+  const put=(addr,v,font,al)=>{const cl=gm.getCell(addr);cl.value=v;cl.font=font;cl.alignment=al;return cl;};
+  const kf='맑은 고딕';
+  ['A1:M1','A2:M2','A3:M3','A4:C4','D4:M4','A5:C5','D5:M5','A6:C6','D6:M6','A10:M10','A12:M12','A14:M14','A16:M16','B18:G18','H18:L18','B19:G26','B27:J27','K19:L19','K20:L20','K21:L21','K22:L22','K23:L23','K24:L24','K25:L25','K26:L26','K27:L27','H19:J19','H20:J20','H21:J21','H22:J22','H23:J23','H24:J24','H25:J25','H26:J26','A33:M33','A38:M38','A44:C44','A45:C45','D45:E45','G45:H45','A46:M46','A47:C47','D47:F47','H47:J47'].forEach(a=>gm.mergeCells(a));
+  put('A2',G.sender,{name:'HY견고딕',size:15,bold:true},{horizontal:'center',vertical:'top'});
+  put('A4','수 신 자',F(12),{horizontal:'center',vertical:'top'});put('D4',G.receiver,F(12,true),{vertical:'top'});
+  put('A5','담 당 자',F(12),{horizontal:'center',vertical:'top'});put('D5',G.manager,F(12,true),{vertical:'top'});
+  put('A6','제     목',F(12,true),{horizontal:'center',vertical:'top'});put('D6',`커뮤니티센터 ${Y}년 ${M}월 시설이용료 부과의 건`,F(12,true),{vertical:'top'});
+  put('A10','귀 아파트의 무궁한 발전을 기원합니다.',F(12),{horizontal:'left',vertical:'middle'});
+  put('A12','1. 커뮤니티센터 활성화에 만전을 기하고 있습니다.',F(12),{horizontal:'left',vertical:'middle'});
+  put('A14',`2. ${Y}년 ${M}월 시설이용료 금액을 아래와 같이 부과하오니 검토 후 재가해 주시기 바랍니다.`,F(12),{horizontal:'left',vertical:'middle'});
+  put('A16','- 아       래 -',F(12),{horizontal:'center',vertical:'middle'});
+  put('B18','부과일자',F(12,true),{horizontal:'center',vertical:'middle'});put('H18','부과금액',F(12,true),{horizontal:'center',vertical:'middle'});
+  put('B19',`${Y}.${mm}.01~${Y}.${mm}.${String(last).padStart(2,'0')}`,F(12),{horizontal:'center',vertical:'middle'});
+  const lines=[[19,'커뮤니티 정기이용',null],[20,'스크린룸 예약','screen'],[21,'스터디룸','study'],[22,'사우나 일일이용','sauna'],[23,'독서실',null],[24,'GDR 스크린 타석','gdr']];
+  let sub=0;
+  lines.forEach(([r,lab,k])=>{put('H'+r,lab,F(12),{horizontal:'center',vertical:'middle'});const cl=gm.getCell('K'+r);const inf=k&&sheetInfo[k];
+    cl.value=inf?{formula:`'${inf.name}'!L${inf.row}`,result:inf.sum}:null;if(inf)sub+=inf.sum;cl.font=F(12);cl.alignment={horizontal:'center',vertical:'middle'};cl.numFmt='_(* #,##0_);_(* \\(#,##0\\);_(* "-"_);_(@_)';});
+  put('H25','시설이용료 소계',F(12,true),{horizontal:'center',vertical:'middle'});
+  const gi=sheetInfo.guest;
+  put('H26','게스트하우스',F(12,true),{horizontal:'center',vertical:'middle'});
+  const k25=gm.getCell('K25');k25.value={formula:'SUM(K19:L24)',result:sub};const k26=gm.getCell('K26');k26.value=gi?{formula:`'${gi.name}'!L${gi.row}`,result:gi.sum}:null;
+  put('B27','총금액',F(12,true),{horizontal:'center',vertical:'middle'});const k27=gm.getCell('K27');k27.value={formula:'SUM(K25:L26)',result:sub+(gi?gi.sum:0)};
+  [k25,k26,k27].forEach(cl=>{cl.font=F(12,true);cl.alignment={horizontal:'center',vertical:'middle'};cl.numFmt='_(* #,##0_);_(* \\(#,##0\\);_(* "-"_);_(@_)';});
+  for(let r=18;r<=27;r++)for(let c=2;c<=12;c++)box(gm.getCell(r,c));
+  ['H25','I25','J25','K25','L25','H26','I26','J26','K26','L26','B27','C27','D27','E27','F27','G27','H27','I27','J27','K27','L27'].forEach(a=>{gm.getCell(a).fill={type:'pattern',pattern:'solid',fgColor:{argb:'FFF2F2F2'}};});
+  put('A33','첨부서류 1.커뮤니티 이용요금 부과시트',F(12),{horizontal:'left',vertical:'middle'});
+  put('A38',G.sender,{name:'HY견고딕',size:28},{horizontal:'center',vertical:'middle'});
+  put('A44','센터장',F(11),{vertical:'middle'});put('D44',G.center,F(11),{horizontal:'left',vertical:'middle'});
+  put('J44','대      표',F(11),{horizontal:'left',vertical:'middle'});put('K44',G.ceo,F(11),{vertical:'middle'});put('L44','전결',F(11),{vertical:'middle'});
+  put('A45','시      행',F(11),{vertical:'top'});put('D45',G.sender,F(11),{vertical:'top'});put('F45','문서번호',F(11),{vertical:'top'});put('G45',G.docno,F(11),{horizontal:'left',vertical:'top'});
+  const ti=gm.getCell('I45');ti.value={formula:'TODAY()',result:new Date()};ti.numFmt='\\(yyyy\\.mm\\.dd\\)';ti.font=F(11);ti.alignment={horizontal:'left',vertical:'top'};
+  put('J45','접수',F(11),{horizontal:'left',vertical:'top'});
+  put('A46',G.address,F(11),{horizontal:'left',vertical:'top'});
+  put('A47','전      화',F(11),{vertical:'top'});put('D47',G.tel,F(11),{vertical:'top'});put('G47','전 송',F(11),{horizontal:'center',vertical:'top'});put('H47',G.email,F(11),{vertical:'middle'});put('K47','공개',F(11),{horizontal:'left',vertical:'top'});
+  try{const r=await fetch('logo.png');if(r.ok){const id=wb.addImage({buffer:await r.arrayBuffer(),extension:'png'});gm.addImage(id,{tl:{col:3.6,row:0.1},ext:{width:150,height:51}});}}catch(e){}
+  gm.pageSetup={paperSize:9,orientation:'portrait',fitToPage:true,fitToWidth:1,fitToHeight:1};gm.pageSetup.printArea='A1:M47';
+  return await wb.xlsx.writeBuffer();
+}
 function xlsxDlg(pre){
   const opener=document.activeElement;const scrim=document.createElement('div');scrim.className='scrim';
   const base=(pre==='sauna'?UI.sauna.date:pre==='guest'?UI.guest.date:UI.bookings.date)||todayStr();
-  let fee0='';try{fee0=localStorage.getItem('ops_sauna_fee')||'';}catch(e){}
-  const st={month:base.slice(0,7),fee:fee0,use:{sauna:pre==='sauna',screen:pre==='bookings',gdr:pre==='bookings',study:pre==='bookings',guest:pre==='guest'}};
-  if(!pre||!Object.values(st.use).some(Boolean))Object.keys(st.use).forEach(k=>st.use[k]=true);
-  const FACMAP={screen:'스크린룸',gdr:'GDR',study:'스터디룸',guest:'게스트룸'};
+  const sp=xlSet('pricing'),sg=xlSet('gongmun');
+  const P0={...XL_PRICE0,...(sp.prices||{})};const hol0=sp.holidays!=null?sp.holidays:XL_HOL0;const G0={...XL_G0,...(sg||{})};
+  const use0={sauna:true,screen:true,gdr:true,study:true,guest:true};
   const close=()=>{scrim.remove();document.removeEventListener('keydown',onKey);try{opener&&opener.focus();}catch(e){}};
   const onKey=e=>{if(e.key==='Escape')close();};
-  const gather=()=>{
-    const m=st.month;
-    const sa=st.use.sauna?[...DATA.sauna.values()].filter(r=>!r.sample&&String(r.date).startsWith(m)&&r.pass==='일일').sort((a,b)=>String(a.date).localeCompare(String(b.date))||(a.createdAt||0)-(b.createdAt||0)):[];
-    const names=Object.keys(FACMAP).filter(k=>st.use[k]).map(k=>FACMAP[k]);
-    const bk=[...DATA.bookings.values()].filter(b=>!b.sample&&FAC[b.facility]&&names.includes(b.facility)&&String(b.date).startsWith(m)&&b.status!=='취소'&&b.status!=='결석').sort((a,b)=>String(a.date).localeCompare(String(b.date))||String(a.start||'').localeCompare(String(b.start||'')));
-    const fee=num(st.fee);
-    const noUh=sa.filter(r=>!String(r.building||'').trim()||!String(r.unit||'').trim()).length+bk.filter(b=>!String(b.building||'').trim()||!String(b.unit||'').trim()).length;
-    const total=(fee?fee*sa.length:0)+bk.reduce((t,b)=>t+num(b.fee),0);
-    return {sa,bk,names,fee,noUh,total};
+  const val=id=>($('#'+id,scrim)||{}).value||'';
+  const readP=()=>({sauna:num(val('p_sauna')),screen:num(val('p_screen')),gdr:num(val('p_gdr')),study:num(val('p_study')),wk:num(val('p_wk')),we:num(val('p_we'))});
+  const readHol=()=>new Set(val('xl_hol').split(/[\s,]+/).map(x=>x.trim()).filter(x=>/^\d{4}-\d{2}-\d{2}$/.test(x)));
+  const readUse=()=>{const u={};XL_CATS.forEach(c=>{u[c.k]=!!($('#u_'+c.k,scrim)||{}).checked;});return u;};
+  const money=n=>n.toLocaleString('ko-KR');
+  const summarize=()=>{
+    const m=val('xl_m');const rows=xlRows(m,readP(),readHol());const use=readUse();
+    XL_CATS.forEach(c=>{const el=$('#n_'+c.k,scrim);if(el)el.textContent=`${rows[c.k].length}행 · ${money(rows[c.k].reduce((t,x)=>t+x.amount,0))}원`;});
+    const sel=XL_CATS.filter(c=>use[c.k]);const total=sel.reduce((t,c)=>t+rows[c.k].reduce((a,x)=>a+x.amount,0),0);
+    const noUh=sel.reduce((t,c)=>t+rows[c.k].filter(x=>!String(x.bd).trim()||!String(x.unit).trim()).length,0);
+    $('#xl_sum',scrim).innerHTML=`${esc(m)} · 선택 항목 금액 합계 <b>${money(total)}</b>원${noUh?` · <b style="color:var(--bad)">동·호가 비어 있는 행 ${noUh}개</b> (관리소 업로드 전에 채워 주세요)`:''}`;
+    const go=$('#xl_go',scrim);if(go)go.disabled=!sel.length;
   };
-  let drawing=false;
-  const draw=()=>{if(drawing)return;drawing=true;try{drawX();}finally{drawing=false;}};
-  const drawX=()=>{const g=gather();const cnt=f=>g.bk.filter(b=>b.facility===f).length;
-    const ck=(k,l,n)=>`<label class="chk"><input type="checkbox" data-k="${k}" ${st.use[k]?'checked':''}> ${l} <span class="muted small">${n}건</span></label>`;
-    scrim.innerHTML=`<div class="dlg" role="dialog" aria-modal="true" aria-labelledby="xlT"><header><h2 id="xlT">관리비 부과용 엑셀 내려받기</h2><p>선택한 달의 이용 내역을 동·호별로 모아 엑셀(.xlsx) 파일로 저장합니다. 취소·결석 건은 제외됩니다.</p></header>
-    <div class="fgrid"><div class="field"><label for="xl_m">대상 월</label><input id="xl_m" type="month" value="${esc(st.month)}"></div>
-    <div class="field"><label for="xl_fee">일일 사우나 이용료 (원, 1회)</label><input id="xl_fee" inputmode="numeric" value="${esc(st.fee)}" placeholder="비워 두면 금액 칸이 빈칸"><small>입력한 금액은 이 PC에 기억됩니다.</small></div>
-    <div class="field full"><label>포함할 항목</label><div style="display:flex;flex-wrap:wrap;gap:6px 18px">${ck('sauna','일일 사우나',st.use.sauna?g.sa.length:[...DATA.sauna.values()].filter(r=>!r.sample&&String(r.date).startsWith(st.month)&&r.pass==='일일').length)}${ck('screen','스크린룸',cnt('스크린룸')||0)}${ck('gdr','GDR',cnt('GDR')||0)}${ck('study','스터디룸',cnt('스터디룸')||0)}${ck('guest','게스트룸',cnt('게스트룸')||0)}</div></div>
-    <div class="field full"><div class="callout" style="margin:0"><span>${st.month} · 사우나 일일 <b>${g.sa.length}</b>건 · 시설 예약 <b>${g.bk.length}</b>건 · 금액 합계 <b>${g.total.toLocaleString('ko-KR')}</b>원${g.noUh?` · <b style="color:var(--bad)">동·호가 비어 있는 기록 ${g.noUh}건</b> (엑셀에서 동·호가 비어 있거나 '(미입력)'으로 나옵니다)`:''}</span></div>
-    <small>게스트룸은 입실일이 속한 달로 계산하고, 금액은 예약에 입력된 요금 그대로입니다. 샘플 기록은 제외됩니다.</small></div></div>
-    <footer><span class="sp"></span><button type="button" class="btn" id="xl_close">닫기</button><button type="button" class="btn primary" id="xl_go" ${g.sa.length+g.bk.length?'':'disabled'}>엑셀 파일 저장</button></footer></div>`;};
+  const inp=(id,l,v,w)=>`<div class="field ${w||''}"><label for="${id}">${l}</label><input id="${id}" value="${esc(v)}"></div>`;
+  const ck=c=>`<label class="chk" style="grid-column:auto"><input type="checkbox" id="u_${c.k}" ${use0[c.k]?'checked':''}> ${c.label} <span class="muted small" id="n_${c.k}"></span></label>`;
+  scrim.innerHTML=`<div class="dlg" role="dialog" aria-modal="true" aria-labelledby="xlT" style="max-height:92vh;overflow:auto"><header><h2 id="xlT">관리비 부과 엑셀 (관리소 제출 양식)</h2><p>공문, 총세대사용금액, 시설별 내역 시트가 기존 부과 파일과 같은 순서·양식으로 만들어집니다. 취소·결석 건과 샘플 기록은 제외됩니다.</p></header>
+  <div class="fgrid"><div class="field"><label for="xl_m">대상 월</label><input id="xl_m" type="month" value="${esc(base.slice(0,7))}"></div>
+  <div class="field full"><label>포함할 시트</label><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:6px 14px">${XL_CATS.map(ck).join('')}</div></div>
+  <div class="field full"><div class="callout" style="margin:0"><span id="xl_sum"></span></div></div></div>
+  <details style="padding:4px 20px"><summary style="cursor:pointer;font-weight:700;padding:6px 0">요금 설정</summary><div class="fgrid">${inp('p_sauna','일일 사우나 (1회, 원)',P0.sauna)}${inp('p_screen','스크린룸 (1시간, 원)',P0.screen)}${inp('p_gdr','GDR (1시간, 원)',P0.gdr)}${inp('p_study','스터디룸 (2시간 단위, 원)',P0.study)}${inp('p_wk','게스트룸 월~목·일 (1박, 원)',P0.wk)}${inp('p_we','게스트룸 금·토·공휴일 (1박, 원)',P0.we)}
+  <div class="field full"><label for="xl_hol">공휴일 날짜 (쉼표나 줄바꿈으로 구분)</label><textarea id="xl_hol" rows="3">${esc(hol0)}</textarea><small>기본값은 2026년 공휴일입니다. 내년 이후 날짜는 직접 추가해 주세요. 시간제 시설은 시작한 시간 단위로 올림해서 행을 나눕니다.</small></div></div></details>
+  <details style="padding:4px 20px"><summary style="cursor:pointer;font-weight:700;padding:6px 0">공문 정보 (공문 시트에 들어갑니다)</summary><div class="fgrid">${inp('g_sender','회사명',G0.sender)}${inp('g_receiver','수신처',G0.receiver)}${inp('g_manager','담당자',G0.manager)}${inp('g_center','센터장',G0.center)}${inp('g_ceo','대표',G0.ceo)}${inp('g_docno','문서번호',G0.docno)}${inp('g_address','주소',G0.address,'full')}${inp('g_tel','전화',G0.tel)}${inp('g_email','이메일',G0.email)}</div></details>
+  <footer><span class="sp"></span><button type="button" class="btn" id="xl_close">닫기</button><button type="button" class="btn primary" id="xl_go">엑셀 파일 저장</button></footer></div>`;
   scrim.addEventListener('mousedown',e=>{if(e.target===scrim)close();});
-  scrim.addEventListener('input',e=>{if(e.target.id==='xl_fee'){st.fee=e.target.value.replace(/[^\d]/g,'');try{localStorage.setItem('ops_sauna_fee',st.fee);}catch(_){}
-    draw();const n=$('#xl_fee',scrim);if(n){n.focus();n.setSelectionRange(n.value.length,n.value.length);}}});
-  scrim.addEventListener('change',e=>{const t=e.target;if(drawing||t.id==='xl_fee')return;
-    if(t.id==='xl_m'&&t.value)st.month=t.value;
-    if(t.dataset&&t.dataset.k)st.use[t.dataset.k]=t.checked;
-    const id=t.id;draw();if(id){const n=$('#'+id,scrim);if(n)n.focus();}});
+  scrim.addEventListener('input',summarize);scrim.addEventListener('change',summarize);
   scrim.addEventListener('click',async e=>{
     if(e.target.id==='xl_close')close();
     if(e.target.id==='xl_go'){
+      if(!requireName())return;
       const btn=e.target;btn.disabled=true;btn.textContent='만드는 중…';
       try{
-        if(!window.XLSX)await loadScript(XL_URL);
-        const g=gather();const X=window.XLSX;const wb=X.utils.book_new();
-        const uhKey=r=>`${String(r.building||'').trim()}|${String(r.unit||'').trim()}`;
-        // 상세 시트용 행
-        const saRows=g.sa.map(r=>[r.date,r.name||'',r.building||'',r.unit||'',r.contact||'',r.keyNo||'',g.fee||'',r.note||'']);
-        const mkBk=list=>list.map(b=>{const F=FAC[b.facility];return [b.date,b.facility,b.resource||'',F.timed?`${b.start||''}~${b.end||''}`:`${b.date}~${b.endDate||''}`,F.timed?'':Math.round((parseYmd(b.endDate||b.date)-parseYmd(b.date))/86400000),b.name||'',b.building||'',b.unit||'',b.contact||'',b.people||'',num(b.fee),(BK_LABEL[F.mode]||{})[b.status]||b.status,b.note||''];});
-        // 합계 시트
-        const map=new Map();const slot=(r)=>{const k=uhKey(r);if(!map.has(k))map.set(k,{b:String(r.building||'').trim(),u:String(r.unit||'').trim(),sa:0,f:{}});return map.get(k);};
-        g.sa.forEach(r=>{slot(r).sa++;});g.bk.forEach(b=>{const o=slot(b);const f=o.f[b.facility]||(o.f[b.facility]={n:0,amt:0});f.n++;f.amt+=num(b.fee);});
-        const head=['동','호'];if(st.use.sauna)head.push('일일 사우나 횟수','일일 사우나 금액');g.names.forEach(n=>head.push(n+' 횟수',n+' 금액'));head.push('합계 금액');
-        const keys=[...map.values()].sort((a,b)=>String(a.b).localeCompare(String(b.b),'ko',{numeric:true})||String(a.u).localeCompare(String(b.u),'ko',{numeric:true}));
-        const tot=head.map(()=>0);
-        const body=keys.map(o=>{const row=[o.b||'(미입력)',o.u||'(미입력)'];let sum=0,i=2;
-          if(st.use.sauna){const amt=g.fee?g.fee*o.sa:'';row.push(o.sa||'',amt);tot[i]+=o.sa;tot[i+1]+=num(amt);sum+=num(amt);i+=2;}
-          g.names.forEach(n=>{const f=o.f[n]||{n:0,amt:0};row.push(f.n||'',f.amt||'');tot[i]+=f.n;tot[i+1]+=f.amt;sum+=f.amt;i+=2;});
-          row.push(sum);tot[i]+=sum;return row;});
-        const totRow=head.map((_,i)=>i===0?'합계':i===1?'':tot[i]);
-        const ws0=X.utils.aoa_to_sheet([head,...body,totRow]);
-        ws0['!cols']=head.map((h,i)=>({wch:i<2?10:15}));
-        wb.SheetNames.push('동호별 합계');wb.Sheets['동호별 합계']=ws0;
-        const addSheet=(name,hd,rows,widths)=>{const ws=X.utils.aoa_to_sheet([hd,...rows]);ws['!cols']=widths.map(w=>({wch:w}));wb.SheetNames.push(name);wb.Sheets[name]=ws;return ws;};
-        if(st.use.sauna)addSheet('일일 사우나',['이용일','이용자','동','호','연락처','키 번호','이용료','비고'],saRows,[12,12,8,8,16,9,10,20]);
-        const facBk=g.bk.filter(b=>b.facility!=='게스트룸');if(['screen','gdr','study'].some(k=>st.use[k]))addSheet('시설 예약',['이용일','시설','룸·좌석','시간','박수','이용자','동','호','연락처','인원','요금','상태','비고'],mkBk(facBk),[12,10,9,14,6,12,8,8,16,6,10,10,20]);
-        if(st.use.guest)addSheet('게스트룸',['입실일','시설','호실','기간','박수','이용자','동','호','연락처','인원','요금','상태','비고'],mkBk(g.bk.filter(b=>b.facility==='게스트룸')),[12,10,9,24,6,12,8,8,16,6,10,10,20]);
-        // 금액 서식, 동·호 미입력 빨간 글자
-        wb.SheetNames.forEach(n=>{const ws=wb.Sheets[n];const rg=X.utils.decode_range(ws['!ref']);
-          for(let R=1;R<=rg.e.r;R++)for(let C=0;C<=rg.e.c;C++){const c=ws[X.utils.encode_cell({r:R,c:C})];if(!c)continue;const h=(ws[X.utils.encode_cell({r:0,c:C})]||{}).v||'';if(typeof c.v==='number'&&/금액|요금|이용료/.test(String(h)))c.z='#,##0';}});
-        const out=X.write(wb,{bookType:'xlsx',type:'array'});
+        if(!window.ExcelJS)await loadScript(XL_URL);
+        const P=readP(),hol=readHol(),use=readUse(),m=val('xl_m');
+        const G={sender:val('g_sender'),receiver:val('g_receiver'),manager:val('g_manager'),center:val('g_center'),ceo:val('g_ceo'),docno:val('g_docno'),address:val('g_address'),tel:val('g_tel'),email:val('g_email')};
         let dl=null;try{dl=await claude.use('downloads');}catch(_){}
-        if(!dl){toast('이 화면에서는 파일 저장을 쓸 수 없습니다.');btn.disabled=false;btn.textContent='엑셀 파일 저장';return;}
-        await dl.save({filename:`관리비 부과 자료 ${st.month}.xlsx`,data:new Blob([out],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'})});
-        toast('엑셀 파일을 저장했습니다.');
-      }catch(err){toast(err&&err.code==='declined'?'저장을 취소했습니다.':'엑셀 파일을 만들지 못했습니다. 인터넷 연결을 확인해 주세요.');}
+        if(!dl){toast('이 화면에서는 파일 저장을 쓸 수 없습니다.');}
+        else{
+          const buf=await xlBuild(m,xlRows(m,P,hol),use,G);
+          await dl.save({filename:`${m.slice(0,4)}년 ${Number(m.slice(5))}월 커뮤니티 부과내역.xlsx`,data:new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'})});
+          Store.save('settings',{id:'pricing',prices:P,holidays:val('xl_hol')});Store.save('settings',{id:'gongmun',...G});
+          toast('엑셀 파일을 저장했습니다.');
+        }
+      }catch(err){console.error('xlsx',err&&err.message,err&&err.stack);toast(err&&err.code==='declined'?'저장을 취소했습니다.':'엑셀 파일을 만들지 못했습니다. 인터넷 연결을 확인해 주세요.');}
       btn.disabled=false;btn.textContent='엑셀 파일 저장';
     }
   });
-  document.addEventListener('keydown',onKey);draw();document.body.appendChild(scrim);
+  document.addEventListener('keydown',onKey);document.body.appendChild(scrim);summarize();
 }
 
 /* ---- admin: drafts / inspections ---- */
