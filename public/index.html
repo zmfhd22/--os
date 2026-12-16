@@ -1340,7 +1340,7 @@ function exportDlg(){
 /* ---- 관리비 부과용 엑셀 내려받기 (관리소 제출 양식) ---- */
 const XL_URL='/vendor/exceljs.min.js';
 const XL_PRICE0={sauna:4000,screen:6000,gdr:3000,study:3000,wk:30000,we:40000};
-const XL_HOL0='2026-01-01,2026-02-16,2026-02-17,2026-02-18,2026-03-01,2026-03-02,2026-05-05,2026-05-24,2026-05-25,2026-06-03,2026-06-06,2026-08-15,2026-08-17,2026-09-24,2026-09-25,2026-09-26,2026-10-03,2026-10-05,2026-10-09,2026-12-25,2027-01-01';
+const XL_HOL0='2026-01-01,2026-02-16,2026-02-17,2026-02-18,2026-03-01,2026-03-02,2026-05-05,2026-05-24,2026-05-25,2026-06-03,2026-06-06,2026-08-15,2026-08-17,2026-09-24,2026-09-25,2026-09-26,2026-10-03,2026-10-05,2026-10-09,2026-12-25,2026-05-01,2027-01-01,2027-02-06,2027-02-07,2027-02-08,2027-02-09,2027-03-01,2027-05-01,2027-05-03,2027-05-05,2027-05-13,2027-06-06,2027-07-17,2027-07-19,2027-08-15,2027-08-16,2027-09-14,2027-09-15,2027-09-16,2027-10-03,2027-10-04,2027-10-09,2027-10-11,2027-12-25,2027-12-27';
 const XL_G0={sender:'주식회사 스포이즘',receiver:'부평 더샵 센트럴시티 아파트 관리사무소',manager:'관리소장님',center:'',ceo:'',address:'',tel:'',email:'',docno:''};
 const XL_CATS=[
   {k:'guest',label:'게스트하우스',sheet:'게스트하우스',code:34,item:'게스트하우스',title:m=>`${m}월 게스트하우스 이용(부과) 내역`,sum:'게스트하우스 사용료 합계',w:[5.6,10.6,13,13.6,5.6,6,25.6,10.6,10.6,10.6,5.6,10.6]},
@@ -1490,7 +1490,7 @@ function xlsxDlg(pre){
   <div class="field full"><label>포함할 시트</label><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:6px 14px">${XL_CATS.map(ck).join('')}</div></div>
   <div class="field full"><div class="callout" style="margin:0"><span id="xl_sum"></span></div></div></div>
   <details style="padding:4px 20px"><summary style="cursor:pointer;font-weight:700;padding:6px 0">요금 설정</summary><div class="fgrid">${inp('p_sauna','일일 사우나 (1회, 원)',P0.sauna)}${inp('p_screen','스크린룸 (1시간, 원)',P0.screen)}${inp('p_gdr','GDR (1시간, 원)',P0.gdr)}${inp('p_study','스터디룸 (2시간 단위, 원)',P0.study)}${inp('p_wk','게스트룸 월~목·일 (1박, 원)',P0.wk)}${inp('p_we','게스트룸 금·토·공휴일 (1박, 원)',P0.we)}
-  <div class="field full"><label for="xl_hol">공휴일 날짜 (쉼표나 줄바꿈으로 구분)</label><textarea id="xl_hol" rows="3">${esc(hol0)}</textarea><small>기본값은 2026년 공휴일입니다. 내년 이후 날짜는 직접 추가해 주세요. 시간제 시설은 시작한 시간 단위로 올림해서 행을 나눕니다.</small></div></div></details>
+  <div class="field full"><label for="xl_hol">공휴일 날짜 (쉼표나 줄바꿈으로 구분)</label><textarea id="xl_hol" rows="3">${esc(hol0)}</textarea><small>기본값은 2026~2027년 공휴일입니다. 2028년 이후 날짜는 직접 추가해 주세요. 시간제 시설은 시작한 시간 단위로 올림해서 행을 나눕니다.</small></div></div></details>
   <details style="padding:4px 20px"><summary style="cursor:pointer;font-weight:700;padding:6px 0">공문 정보 (공문 시트에 들어갑니다)</summary><div class="fgrid">${inp('g_sender','회사명',G0.sender)}${inp('g_receiver','수신처',G0.receiver)}${inp('g_manager','담당자',G0.manager)}${inp('g_center','센터장',G0.center)}${inp('g_ceo','대표',G0.ceo)}${inp('g_docno','문서번호',G0.docno)}${inp('g_address','주소',G0.address,'full')}${inp('g_tel','전화',G0.tel)}${inp('g_email','이메일',G0.email)}</div></details>
   <footer><span class="sp"></span><button type="button" class="btn" id="xl_close">닫기</button><button type="button" class="btn primary" id="xl_go">엑셀 파일 저장</button></footer></div>`;
   scrim.addEventListener('mousedown',e=>{if(e.target===scrim)close();});
