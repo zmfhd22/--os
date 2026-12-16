@@ -224,6 +224,10 @@ table.tbl{width:100%;border-collapse:collapse;font-size:13.5px}
 .tile.occ{background:var(--accent-soft);border-color:transparent}
 .tile.lost{background:var(--bad-soft)}
 .tile.dim{opacity:.35}
+.seatplan{overflow-x:auto;padding-bottom:8px}.seatplan>.seatrow{min-width:max-content}
+.plantop{display:flex;gap:18px;align-items:center;margin-bottom:10px}.plantop b{background:#ffe600;color:#222;padding:6px 14px;border-radius:6px}.plantop span{font-weight:600;color:var(--muted)}
+.seatrow{display:grid;gap:5px;margin-bottom:5px}.seatrow.gap{margin-top:16px}.seatrow>div{display:flex}.seatrow>div>.tile{flex:1;min-width:0}
+.tile.blocked{background:#9a9a9a;color:#fff;cursor:default;align-items:center;justify-content:center;min-height:68px}.tile.blocked .no,.tile.blocked .nm{color:#fff}
 .tile .fl{display:flex;gap:4px;margin-top:2px}
 .tile .fl em{font-style:normal;font-size:10.5px;font-weight:700;padding:0 5px;border-radius:4px;background:var(--surface);color:var(--muted);border:1px solid var(--line)}
 .stat{display:flex;gap:18px;flex-wrap:wrap;margin-bottom:12px;color:var(--muted);font-size:13px}
@@ -1048,14 +1052,30 @@ function bkForm(rec,fac,preset){
 }
 
 /* ---- seats ---- */
-const SEAT_N={m:100,f:104};
+/* 좌석 배치도: [시작 칸, 첫 좌석번호, 좌석 수] 목록이 한 줄, 줄 묶음 사이는 통로. x는 사용하지 않는 자리 */
+const SEAT_MAP={
+  f:{cols:16,groups:[
+    [[[0,1,6],[8,7,8]],[[0,15,6],[8,21,8]]],
+    [[[0,29,6],[7,35,9]],[[0,44,6],[7,50,9]]],
+    [[[1,59,5],[8,64,8]],[[1,72,5],[8,77,6]]],
+    [[[3,83,3],[8,86,8]],[[4,94,2],[8,96,8]]]]},
+  m:{cols:10,groups:[
+    [[[0,1,3],[4,4,6]]],
+    [[[0,10,3],[4,13,6]],[[0,19,3],[4,22,6]]],
+    [[[0,28,3],[4,31,6]],[[0,37,3],[4,40,6]]],
+    [[[0,46,3],[4,49,6]],[[0,55,3],[4,58,6]]],
+    [[[0,64,3],[4,67,6]],[[0,73,3],[4,76,6,'x']]],
+    [[[0,82,3],[4,85,6]],[[0,91,3],[4,94,6]]]]}
+};
+const seatCount=g=>SEAT_MAP[g].groups.reduce((t,gr)=>t+gr.reduce((a,row)=>a+row.reduce((b,[,,n,x])=>b+(x?0:n),0),0),0);
+const SEAT_N={m:seatCount('m'),f:seatCount('f')};
 const seatId=(m,g,n)=>`${m}_${g}_${String(n).padStart(3,'0')}`;
 VIEWS.seats={
   title:'독서실',
   sub:()=>'월별 좌석 배정을 좌석표에서 확인하고 바꿉니다.',
   mount(el){
     const U=UI.seats;
-    el.innerHTML=`<div class="toolbar"><div class="seg" role="group" aria-label="독서실 구분"><button type="button" data-act="seat-g" data-g="f" aria-pressed="${U.gender==='f'}">여자 (104석)</button><button type="button" data-act="seat-g" data-g="m" aria-pressed="${U.gender==='m'}">남자 (100석)</button></div>
+    el.innerHTML=`<div class="toolbar"><div class="seg" role="group" aria-label="독서실 구분"><button type="button" data-act="seat-g" data-g="f" aria-pressed="${U.gender==='f'}">여자 (${SEAT_N.f}석)</button><button type="button" data-act="seat-g" data-g="m" aria-pressed="${U.gender==='m'}">남자 (${SEAT_N.m}석)</button></div>
       <input type="month" ${bind('seats','month')} value="${esc(U.month)}" aria-label="월">
       <input class="search" type="search" ${bind('seats','q')} value="${esc(U.q)}" placeholder="이름·동호수 찾기" aria-label="좌석 검색"><span class="grow"></span>
       <button class="btn" type="button" id="carryBtn" data-act="seat-carry">다음 달로 이월</button></div><div id="res"></div>`;
@@ -1068,14 +1088,16 @@ VIEWS.seats={
     const docs=[...DATA.seats.values()].filter(s=>s.month===U.month&&s.gender===U.gender);const map=new Map(docs.map(s=>[Number(s.seat),s]));
     const same=docs.filter(s=>s.same==='동일좌석').length,noErp=docs.filter(s=>!s.erp).length;
     const match=s=>!q||(s&&`${s.name} ${s.building}/${s.unit} ${s.contact}`.toLowerCase().includes(q));
-    let tiles='';
-    for(let n=1;n<=total;n++){
+    const tileOf=n=>{
       const s=map.get(n);
       const cls=s?(s.same==='분실좌석'?'tile occ lost':'tile occ'):'tile free';
       const dim=q&&!match(s)?' dim':'';
-      tiles+=`<button type="button" class="${cls}${dim}" data-act="seat-edit" data-n="${n}"><span class="no">${String(n).padStart(2,'0')}번</span><span class="nm">${s?esc(s.name):'비어 있음'}</span>${s?`<span class="uh">${esc(s.building)}/${esc(s.unit)}</span><span class="fl">${s.same==='동일좌석'?'<em>동일</em>':''}${s.same==='분실좌석'?'<em>분실</em>':''}${!s.erp?'<em>미등록</em>':''}</span>`:''}</button>`;
-    }
-    el.innerHTML=`<div class="stat"><span>이용 중 <b>${docs.length}</b> / ${total}석</span><span>동일 좌석 <b>${same}</b></span><span>바디코디 미등록 <b>${noErp}</b></span></div><div class="seatgrid">${tiles}</div>`;
+      return `<button type="button" class="${cls}${dim}" data-act="seat-edit" data-n="${n}"><span class="no">${String(n).padStart(2,'0')}번</span><span class="nm">${s?esc(s.name):'비어 있음'}</span>${s?`<span class="uh">${esc(s.building)}/${esc(s.unit)}</span><span class="fl">${s.same==='동일좌석'?'<em>동일</em>':''}${s.same==='분실좌석'?'<em>분실</em>':''}${!s.erp?'<em>미등록</em>':''}</span>`:''}</button>`;
+    };
+    const M=SEAT_MAP[U.gender];
+    const rowHtml=(row,first)=>{let cells='';row.forEach(([c,from,n,x])=>{for(let i=0;i<n;i++){const col=c+i+1;cells+=x?`<div class="tile blocked" style="grid-column:${col}"><span class="no">${from+i}</span><span class="nm">X</span></div>`:`<div style="grid-column:${col}">${tileOf(from+i)}</div>`;}});return `<div class="seatrow${first?' gap':''}" style="grid-template-columns:repeat(${M.cols},minmax(62px,1fr))">${cells}</div>`;};
+    const plan=M.groups.map(g=>g.map((row,i)=>rowHtml(row,i===0)).join('')).join('');
+    el.innerHTML=`<div class="stat"><span>이용 중 <b>${docs.length}</b> / ${total}석</span><span>동일 좌석 <b>${same}</b></span><span>바디코디 미등록 <b>${noErp}</b></span></div><div class="seatplan"><div class="plantop"><b>${U.gender==='f'?'여자':'남자'} 독서실</b><span>이용시간 AM 06:00 - AM 01:00</span></div>${plan}</div>`;
   }
 };
 function seatForm(n){
