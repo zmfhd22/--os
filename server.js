@@ -41,6 +41,7 @@ const server=http.createServer(async(req,res)=>{
   try{
     if(!authed(req)){res.writeHead(401,{'WWW-Authenticate':'Basic realm="Center OS", charset="UTF-8"'});return res.end('로그인이 필요합니다.');}
     const u=new URL(req.url,'http://x');const p=decodeURIComponent(u.pathname);
+    if(p==='/_check-update'){res.writeHead(200,{'Content-Type':'application/json'});return res.end(JSON.stringify({started:!!(UPD&&UPD.now())}));}
     if(p==='/_events'){
       res.writeHead(200,{'Content-Type':'text/event-stream','Cache-Control':'no-cache','Connection':'keep-alive','X-Accel-Buffering':'no'});
       res.write('retry: 2000\n\n');
@@ -98,7 +99,7 @@ server.listen(cfg.port,'0.0.0.0',()=>{
   ips.forEach(ip=>console.log('  다른 PC에서: http://'+ip+':'+cfg.port));
   console.log(cfg.password?'  비밀번호 사용 중':'  ※ 비밀번호 없음 (config.json 에서 설정할 수 있습니다)');
 });
-require('./updater')({root:ROOT,cfg,db,log:m=>console.log(m),onApplied:(sha,serverChanged)=>{
+const UPD=require('./updater')({root:ROOT,cfg,db,log:m=>console.log(m),onApplied:(sha,serverChanged)=>{
   VERSION=sha;broadcast('version',{v:VERSION});
   if(serverChanged){console.log('서버 프로그램이 바뀌어 다시 시작합니다...');setTimeout(()=>{db.close();process.exit(42);},1500);}
 }});

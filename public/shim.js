@@ -1,5 +1,6 @@
 /* 센터 자체 서버용 연결 코드: 화면 프로그램이 쓰는 저장·파일·다운로드 기능을 이 서버에 연결합니다. */
 (function(){
+  try{fetch('/_check-update',{cache:'no-store'}).catch(()=>{});}catch(_){}
   const J={'Content-Type':'application/json'};
   const cache={};            // col -> Map(id -> data)
   const subs={};             // col -> [callback]

@@ -45,5 +45,7 @@ module.exports=function start({root,cfg,db,onApplied,log}){
     finally{busy=false;}
   }
   setTimeout(check,15000);setInterval(check,mins*60*1000);
+  let last=0;const now=()=>{if(Date.now()-last<20000)return false;last=Date.now();check();return true;};
   log(`자동 업데이트 사용: ${repo} (${branch}) ${mins}분마다 확인`);
+  return {now};
 };
