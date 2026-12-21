@@ -1082,7 +1082,7 @@ VIEWS.seats={
   mount(el){
     const U=UI.seats;
     el.innerHTML=`<div class="toolbar"><div class="seg" role="group" aria-label="독서실 구분"><button type="button" data-act="seat-g" data-g="f" aria-pressed="${U.gender==='f'}">여자 (${SEAT_N.f}석)</button><button type="button" data-act="seat-g" data-g="m" aria-pressed="${U.gender==='m'}">남자 (${SEAT_N.m}석)</button></div>
-      <input type="month" ${bind('seats','month')} value="${esc(U.month)}" aria-label="월">
+      <button type="button" class="btn" data-act="seat-m" data-n="-1" aria-label="이전 달">◀</button><input type="month" id="seMonth" ${bind('seats','month')} value="${esc(U.month)}" aria-label="월"><button type="button" class="btn" data-act="seat-m" data-n="1" aria-label="다음 달">▶</button><button type="button" class="btn" data-act="seat-m" data-n="0">이번 달</button>
       <input class="search" type="search" ${bind('seats','q')} value="${esc(U.q)}" placeholder="이름·동호수 검색 (전체 기간)" aria-label="좌석 검색"><span class="grow"></span><span class="muted small">좌석을 눌러 "다음 달에도 동일 좌석으로 신청했습니다"를 체크하면 다음 달 배치도에 바로 들어갑니다.</span></div><div id="res"></div>`;
     this.update();
   },
@@ -1857,6 +1857,7 @@ const ACTIONS={
     Store.patch('bookings',b.id,patch);
   },
   'seat-jump':a=>{const U=UI.seats;U.month=a.dataset.m;U.gender=a.dataset.g;U.q='';const i=$('[data-bind="seats.q"]');if(i)i.value='';const mi=$('[data-bind="seats.month"]');if(mi)mi.value=U.month;VIEWS.seats.update();seatForm(Number(a.dataset.n));},
+  'seat-m':a=>{const U=UI.seats,n=Number(a.dataset.n);U.month=n===0?monthOf(todayStr()):addMonth(U.month||monthOf(todayStr()),n);const i=$('#seMonth');if(i)i.value=U.month;VIEWS.seats.update();},
   'seat-g':a=>{UI.seats.gender=a.dataset.g;VIEWS.seats.update();},
   'seat-edit':a=>{if(requireName())seatForm(Number(a.dataset.n));},
   'seat-carry':a=>seatCarry(a),
