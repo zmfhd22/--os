@@ -1079,8 +1079,7 @@ VIEWS.seats={
     const U=UI.seats;
     el.innerHTML=`<div class="toolbar"><div class="seg" role="group" aria-label="독서실 구분"><button type="button" data-act="seat-g" data-g="f" aria-pressed="${U.gender==='f'}">여자 (${SEAT_N.f}석)</button><button type="button" data-act="seat-g" data-g="m" aria-pressed="${U.gender==='m'}">남자 (${SEAT_N.m}석)</button></div>
       <input type="month" ${bind('seats','month')} value="${esc(U.month)}" aria-label="월">
-      <input class="search" type="search" ${bind('seats','q')} value="${esc(U.q)}" placeholder="이름·동호수 찾기" aria-label="좌석 검색"><span class="grow"></span>
-      <button class="btn" type="button" id="carryBtn" data-act="seat-carry">다음 달 연장자 이월</button></div><div id="res"></div>`;
+      <input class="search" type="search" ${bind('seats','q')} value="${esc(U.q)}" placeholder="이름·동호수 찾기" aria-label="좌석 검색"><span class="grow"></span><span class="muted small">좌석을 눌러 "다음 달에도 동일 좌석으로 신청했습니다"를 체크하면 다음 달 배치도에 바로 들어갑니다.</span></div><div id="res"></div>`;
     this.update();
   },
   update(){
@@ -1115,7 +1114,15 @@ function seatForm(n){
       {k:'renew',label:'다음 달에도 동일 좌석으로 신청했습니다',type:'checkbox'},
       {k:'erp',label:'바디코디에도 등록했습니다',type:'checkbox'}
     ],
-    onSave:async v=>{await Store.save('seats',{...(rec||{}),...v,id,month:U.month,gender:U.gender,seat:n});toast('저장했습니다.');},
+    onSave:async v=>{await Store.save('seats',{...(rec||{}),...v,id,month:U.month,gender:U.gender,seat:n});
+      /* 연장 체크 시 다음 달 같은 좌석에 바로 배정, 체크 해제 시 자동 배정분은 회수 */
+      const next=addMonth(U.month,1),nid=seatId(next,U.gender,n),nrec=DATA.seats.get(nid);let msg='저장했습니다.';
+      if(v.renew){
+        if(!nrec){await Store.save('seats',{id:nid,month:next,gender:U.gender,seat:n,name:v.name,contact:v.contact,building:v.building,unit:v.unit,same:'동일좌석',receivedAt:'',erp:false,returned:false,renew:false,auto:true,note:''});msg=`저장했습니다. ${monthNum(next)}월 ${n}번 좌석에도 동일 좌석으로 배정했습니다.`;}
+        else if(nrec.auto)await Store.save('seats',{...nrec,name:v.name,contact:v.contact,building:v.building,unit:v.unit});
+        else msg=`저장했습니다. ${monthNum(next)}월 ${n}번 좌석에는 이미 배정이 있어 그대로 두었습니다.`;
+      }else if(nrec&&nrec.auto){await Store.remove('seats',nid);msg=`저장했습니다. ${monthNum(next)}월 자동 배정은 취소했습니다.`;}
+      toast(msg);},
     onDelete:isNew?null:()=>Store.remove('seats',id),
   });
   const del=$('#dlgDel');if(del)del.textContent='좌석 비우기';
