@@ -224,6 +224,7 @@ table.tbl{width:100%;border-collapse:collapse;font-size:13.5px}
 .tile.occ{background:var(--accent-soft);border-color:transparent}
 .tile.lost{background:var(--bad-soft)}
 .tile.dim{opacity:.35}
+.tile .fl em.rn{background:var(--accent);color:#fff;border-color:var(--accent)}
 .seatplan{overflow-x:auto;padding-bottom:8px}.seatplan>.seatrow{min-width:max-content}
 .plantop{display:flex;gap:18px;align-items:center;margin-bottom:10px}.plantop b{background:#ffe600;color:#222;padding:6px 14px;border-radius:6px}.plantop span{font-weight:600;color:var(--muted)}
 .seatrow{display:grid;gap:5px;margin-bottom:5px}.seatrow.gap{margin-top:16px}.seatrow>div{display:flex}.seatrow>div>.tile{flex:1;min-width:0}
@@ -1079,7 +1080,7 @@ VIEWS.seats={
     el.innerHTML=`<div class="toolbar"><div class="seg" role="group" aria-label="독서실 구분"><button type="button" data-act="seat-g" data-g="f" aria-pressed="${U.gender==='f'}">여자 (${SEAT_N.f}석)</button><button type="button" data-act="seat-g" data-g="m" aria-pressed="${U.gender==='m'}">남자 (${SEAT_N.m}석)</button></div>
       <input type="month" ${bind('seats','month')} value="${esc(U.month)}" aria-label="월">
       <input class="search" type="search" ${bind('seats','q')} value="${esc(U.q)}" placeholder="이름·동호수 찾기" aria-label="좌석 검색"><span class="grow"></span>
-      <button class="btn" type="button" id="carryBtn" data-act="seat-carry">다음 달로 이월</button></div><div id="res"></div>`;
+      <button class="btn" type="button" id="carryBtn" data-act="seat-carry">다음 달 연장자 이월</button></div><div id="res"></div>`;
     this.update();
   },
   update(){
@@ -1093,24 +1094,25 @@ VIEWS.seats={
       const s=map.get(n);
       const cls=s?(s.same==='분실좌석'?'tile occ lost':'tile occ'):'tile free';
       const dim=q&&!match(s)?' dim':'';
-      return `<button type="button" class="${cls}${dim}" data-act="seat-edit" data-n="${n}"><span class="no">${String(n).padStart(2,'0')}번</span><span class="nm">${s?esc(s.name):'비어 있음'}</span>${s?`<span class="uh">${esc(s.building)}/${esc(s.unit)}</span><span class="fl">${s.same==='동일좌석'?'<em>동일</em>':''}${s.same==='분실좌석'?'<em>분실</em>':''}${!s.erp?'<em>미등록</em>':''}</span>`:''}</button>`;
+      return `<button type="button" class="${cls}${dim}" data-act="seat-edit" data-n="${n}"><span class="no">${String(n).padStart(2,'0')}번</span><span class="nm">${s?esc(s.name):'비어 있음'}</span>${s?`<span class="uh">${esc(s.building)}/${esc(s.unit)}</span><span class="fl">${s.same==='동일좌석'?'<em>동일</em>':''}${s.same==='분실좌석'?'<em>분실</em>':''}${!s.erp?'<em>미등록</em>':''}${s.renew?'<em class="rn">연장</em>':''}</span>`:''}</button>`;
     };
     const M=SEAT_MAP[U.gender];
     const rowHtml=(row,first)=>{let cells='';row.forEach(([c,from,n,x])=>{for(let i=0;i<n;i++){const col=c+i+1;cells+=x?`<div class="tile blocked" style="grid-column:${col}"><span class="no">${from+i}</span><span class="nm">X</span></div>`:`<div style="grid-column:${col}">${tileOf(from+i)}</div>`;}});return `<div class="seatrow${first?' gap':''}" style="grid-template-columns:repeat(${M.cols},minmax(62px,1fr))">${cells}</div>`;};
     const plan=M.groups.map(g=>g.map((row,i)=>rowHtml(row,i===0)).join('')).join('');
-    el.innerHTML=`<div class="stat"><span>이용 중 <b>${docs.length}</b> / ${total}석</span><span>동일 좌석 <b>${same}</b></span><span>바디코디 미등록 <b>${noErp}</b></span></div><div class="seatplan"><div class="plantop"><b>${U.gender==='f'?'여자':'남자'} 독서실</b><span>이용시간 AM 06:00 - AM 01:00</span></div>${plan}</div>`;
+    el.innerHTML=`<div class="stat"><span>이용 중 <b>${docs.length}</b> / ${total}석</span><span>동일 좌석 <b>${same}</b></span><span>다음 달 연장 신청 <b>${docs.filter(s=>s.renew).length}</b></span><span>바디코디 미등록 <b>${noErp}</b></span></div><div class="seatplan"><div class="plantop"><b>${U.gender==='f'?'여자':'남자'} 독서실</b><span>이용시간 AM 06:00 - AM 01:00</span></div>${plan}</div>`;
   }
 };
 function seatForm(n){
   const U=UI.seats;const id=seatId(U.month,U.gender,n);const rec=DATA.seats.get(id);const isNew=!rec;
   openForm({title:`${U.gender==='f'?'여자':'남자'} 독서실 ${n}번 좌석`,sub:`${monthNum(U.month)}월 배정`,
-    vals:rec?{...rec}:{name:'',contact:'',building:'',unit:'',same:'X',receivedAt:'',erp:false,returned:false,note:''},
+    vals:rec?{...rec}:{name:'',contact:'',building:'',unit:'',same:'X',receivedAt:'',erp:false,returned:false,renew:false,note:''},
     fields:()=>[
       {k:'name',label:'이름',req:true},{k:'contact',label:'연락처',type:'tel',ph:'010-0000-0000'},
       {k:'building',label:'동',req:true},{k:'unit',label:'호',req:true},
       {k:'same',label:'배정 구분',type:'select',opts:[['X','새로 배정'],['동일좌석','지난달과 동일 좌석'],['분실좌석','분실 좌석']]},
       {k:'receivedAt',label:'수령일자',type:'date'},
       {k:'note',label:'비고',w:'full'},
+      {k:'renew',label:'다음 달에도 동일 좌석으로 신청했습니다',type:'checkbox'},
       {k:'erp',label:'바디코디에도 등록했습니다',type:'checkbox'}
     ],
     onSave:async v=>{await Store.save('seats',{...(rec||{}),...v,id,month:U.month,gender:U.gender,seat:n});toast('저장했습니다.');},
@@ -1122,11 +1124,11 @@ let carryArm=0;
 function seatCarry(btn){
   const U=UI.seats;const next=addMonth(U.month,1);
   if(!requireName())return;
-  if(!carryArm||Date.now()-carryArm>5000){carryArm=Date.now();btn.textContent=`${monthNum(next)}월로 이월 (한 번 더 누르면 실행)`;btn.classList.add('danger','arm');setTimeout(()=>{carryArm=0;btn.textContent='다음 달로 이월';btn.classList.remove('danger','arm');},5000);return;}
-  carryArm=0;btn.textContent='다음 달로 이월';btn.classList.remove('danger','arm');
-  const src=[...DATA.seats.values()].filter(s=>s.month===U.month&&s.gender===U.gender&&s.same!=='분실좌석');let n=0;
-  src.forEach(s=>{const id=seatId(next,U.gender,Number(s.seat));if(DATA.seats.has(id))return;n++;Store.save('seats',{id,month:next,gender:U.gender,seat:Number(s.seat),name:s.name,contact:s.contact,building:s.building,unit:s.unit,same:'동일좌석',receivedAt:'',erp:false,returned:false,note:''});});
-  toast(n?`${n}석을 ${monthNum(next)}월로 이월했습니다. 연장하지 않는 분은 좌석을 눌러 비워 주세요.`:'이월할 좌석이 없거나 이미 이월되어 있습니다.');
+  if(!carryArm||Date.now()-carryArm>5000){carryArm=Date.now();btn.textContent=`${monthNum(next)}월로 이월 (한 번 더 누르면 실행)`;btn.classList.add('danger','arm');setTimeout(()=>{carryArm=0;btn.textContent='다음 달 연장자 이월';btn.classList.remove('danger','arm');},5000);return;}
+  carryArm=0;btn.textContent='다음 달 연장자 이월';btn.classList.remove('danger','arm');
+  const src=[...DATA.seats.values()].filter(s=>s.month===U.month&&s.gender===U.gender&&s.renew);let n=0;
+  src.forEach(s=>{const id=seatId(next,U.gender,Number(s.seat));if(DATA.seats.has(id))return;n++;Store.save('seats',{id,month:next,gender:U.gender,seat:Number(s.seat),name:s.name,contact:s.contact,building:s.building,unit:s.unit,same:'동일좌석',receivedAt:'',erp:false,returned:false,renew:false,note:''});});
+  toast(n?`연장 신청한 ${n}석을 ${monthNum(next)}월 동일 좌석으로 이월했습니다.`:'이월할 좌석이 없습니다. 좌석을 눌러 "다음 달에도 동일 좌석으로 신청했습니다"를 체크해 주세요.');
 }
 
 /* ---- billing ---- */
