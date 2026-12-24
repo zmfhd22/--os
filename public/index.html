@@ -405,7 +405,8 @@ let toastT;
 const toast=m=>{const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('on'),3400);};
 
 /* ============ store ============ */
-const COLS=['worklog','complaints','bookings','seats','billing','repairs','sauna','staff','drafts','inspections','settings'];
+const COLS=['worklog','complaints','bookings','seats','billing','repairs','sauna','staff','drafts','inspections','settings','undolog'];
+const BCOLS=COLS.filter(c=>c!=='undolog');
 const DATA={};COLS.forEach(c=>DATA[c]=new Map());
 const LOADED=new Set();
 let dbh=null,mode='loading'; // loading | live | demo
@@ -413,21 +414,30 @@ let renderQ=0;
 function notify(){cancelAnimationFrame(renderQ);renderQ=requestAnimationFrame(()=>{refreshBadges();const v=VIEWS[cur];if(v&&v.update)v.update();refreshSync();});}
 /* ---- 되돌리기(Ctrl+Z): 이 화면에서 한 저장·수정·삭제를 최근 순서대로 되돌립니다 ---- */
 const UNDO=[];const UNDO_MAX=40;const UNDO_NAMES={worklog:'업무일지',complaints:'민원',bookings:'예약',seats:'독서실 좌석',billing:'오부과 장부',repairs:'기구 AS',sauna:'사우나',staff:'근무자',drafts:'기안서',inspections:'검수조서',settings:'설정'};
-let undoing=false;
-const undoPush=(col,id,prev)=>{if(undoing||col==='settings')return;const t=Date.now(),last=UNDO[UNDO.length-1];const it={col,id,prev:prev?JSON.parse(JSON.stringify(prev)):null};
-  if(last&&t-last.t<500){last.items.push(it);last.t=t;}else{UNDO.push({t,items:[it]});if(UNDO.length>UNDO_MAX)UNDO.shift();}
-  const b=$('#undoBtn');if(b)b.disabled=false;};
+let undoing=false,curGrp=null;
+/* 되돌리기 기록은 서버(undolog)에 공유되어 두 PC 중 어디서든 가장 최근 작업을 되돌릴 수 있습니다 */
+const undoWrite=async g=>{DATA.undolog.set(g.id,g);notify();if(dbh){try{await dbh.doc('undolog/'+g.id).set(g);}catch(e){}}};
+const undoDrop=async id=>{DATA.undolog.delete(id);if(dbh){try{await dbh.doc('undolog/'+id).delete();}catch(e){}}};
+const undoPush=(col,id,prev)=>{if(undoing||col==='settings'||col==='undolog')return;const t=Date.now();
+  const it={col,id,prev:prev?JSON.parse(JSON.stringify(prev)):null};
+  if(curGrp&&t-curGrp.t<500){curGrp.items.push(it);curGrp.t=t;}
+  else{curGrp={id:'u'+t.toString(36)+Math.random().toString(36).slice(2,5),t,by:who()||'이름 없음',items:[it]};
+    const all=[...DATA.undolog.values()].sort((a,b)=>a.t-b.t);while(all.length>=UNDO_MAX){undoDrop(all.shift().id);}}
+  undoWrite(curGrp);undoBtnSync();};
+const undoBtnSync=()=>{const b=$('#undoBtn');if(b)b.disabled=!DATA.undolog.size;};
 async function undoLast(){
-  const g=UNDO.pop();const b=$('#undoBtn');if(b)b.disabled=!UNDO.length;
+  const g=[...DATA.undolog.values()].sort((a,b)=>b.t-a.t)[0];
   if(!g){toast('되돌릴 작업이 없습니다.');return;}
+  if(curGrp&&curGrp.id===g.id)curGrp=null;
   undoing=true;
   try{
+    await undoDrop(g.id);
     for(const it of g.items.slice().reverse()){
       if(it.prev){DATA[it.col].set(it.id,it.prev);if(dbh){try{await dbh.doc(it.col+'/'+it.id).set(it.prev);}catch(e){}}}
       else{DATA[it.col].delete(it.id);if(dbh){try{await dbh.doc(it.col+'/'+it.id).delete();}catch(e){}}}
     }
-    notify();
-    const f=g.items[0];toast(`되돌렸습니다 (${UNDO_NAMES[f.col]||f.col}${g.items.length>1?' 외 '+(g.items.length-1)+'건':''}).`);
+    notify();undoBtnSync();
+    const f=g.items[0];toast(`되돌렸습니다 — ${g.by||''}님이 한 ${UNDO_NAMES[f.col]||f.col}${g.items.length>1?' 외 '+(g.items.length-1)+'건':''} 작업`);
   }finally{undoing=false;}
 }
 const Store={
@@ -490,7 +500,7 @@ function demo(T){
   const base={sample:true,createdAt:Date.now(),updatedAt:Date.now(),updatedBy:'샘플'};
   const mk=(col,i,o)=>({id:`demo-${col}-${i}`,...base,...o});
   const ts=(n,h,m)=>{const x=parseYmd(d(n));x.setHours(h,m,0,0);return x.getTime();};
-  const out={worklog:[],complaints:[],bookings:[],seats:[],billing:[],repairs:[],sauna:[],staff:[],drafts:[],inspections:[],settings:[]};
+  const out={worklog:[],complaints:[],bookings:[],seats:[],billing:[],repairs:[],sauna:[],staff:[],drafts:[],inspections:[],settings:[],undolog:[]};
   const wl=[
     {date:d(0),shift:'오전',category:'업무',author:'홍길동',text:'스터디룸 에어컨 가동 요청 3건을 관리사무소에 전달했습니다. 이용 시간대에는 인포로 요청해 달라고 안내했습니다.',handover:true,ackBy:'',ackAt:0,createdAt:ts(0,9,40)},
     {date:d(0),shift:'오후',category:'분실물',author:'김철수',text:'여자 사우나에서 방석 1개를 습득해 인포 뒤 선반에 보관했습니다. 분실자 연락을 기다리는 중입니다.',createdAt:ts(0,14,5)},
@@ -1258,6 +1268,12 @@ function rpForm(rec){
 
 /* ---- sauna ---- */
 const SA_PASS=['정기','일일'];
+function saNote(){
+  const n=$('#qs_note'),g=$('#qs_g');if(!n||!g)return;
+  const list=saOut().filter(r=>r.gender===g.value).sort((a,b)=>String(a.date).localeCompare(String(b.date))||Number(a.keyNo)-Number(b.keyNo));
+  const lab=g.value==='f'?'여':'남';
+  n.textContent=list.length?`${lab} 키 반납 전 ${list.length}건: ${list.slice(0,8).map(r=>`${r.keyNo}번(${String(r.date).slice(5).replace('-','/')}${r.name||r.contact?' '+(r.name||r.contact):''})`).join(', ')}${list.length>8?' 외 '+(list.length-8)+'건':''}`:'';
+}
 const saOut=()=>[...DATA.sauna.values()].filter(r=>!r.returned);
 function saRow(r,showDate){
   return `<tr class="rg-${r.gender==='f'?'f':'m'}" data-act="sa-edit" data-id="${esc(r.id)}" tabindex="0">${showDate?`<td class="mono">${esc(r.date.slice(5))}</td>`:''}<td class="mono"><b>${esc(r.keyNo)}</b></td><td>${pill(r.gender==='f'?'여':'남',r.gender==='f'?'gf':'gm')}</td><td>${r.name?esc(r.name):'<span class="muted">(이름 없음)</span>'}${sampleTag(r)}</td><td class="mono">${esc(r.contact||'')}</td><td>${pill(r.pass,r.pass==='정기'?'':'warn')}</td><td>${esc(uh(r))}</td><td>${r.returned?pill('반납 '+(r.returnedAt||''),'ok'):`<button type="button" class="btn sm bad" data-act="sa-ret" data-id="${esc(r.id)}">미반납 · 반납 처리</button>`}</td><td>${esc(r.note||'')}</td></tr>`;
@@ -1275,16 +1291,17 @@ VIEWS.sauna={
         <input id="qs_name" placeholder="이름 (또는 연락처)" style="width:130px" aria-label="이용자 이름">
         <input id="qs_contact" placeholder="연락처 (또는 이름)" style="width:160px" aria-label="연락처">
         <input id="qs_bd" placeholder="동" style="width:62px" aria-label="동"><input id="qs_unit" placeholder="호" style="width:70px" aria-label="호">
-        <button class="btn primary" type="button" data-act="sa-add">불출</button></div></div></div>
+        <button class="btn primary" type="button" data-act="sa-add">불출</button></div>
+      <div id="qs_note" class="muted small" style="margin-top:6px" aria-live="polite"></div></div></div>
       <div class="toolbar"><button type="button" class="btn" data-act="sa-day" data-n="-1" aria-label="전날">◀</button><input type="date" ${bind('sauna','date')} id="saDate" value="${esc(U.date)}" aria-label="날짜"><button type="button" class="btn" data-act="sa-day" data-n="1" aria-label="다음 날">▶</button><button type="button" class="btn" data-act="sa-day" data-n="0">오늘</button>
       <input class="search" type="search" ${bind('sauna','q')} value="${esc(U.q)}" placeholder="이름·키 번호·동호수 검색 (전체 기간)" aria-label="사우나 검색"><span class="grow"></span><button class="btn" type="button" data-act="xl-open" data-pre="sauna">관리비 엑셀</button></div>
       <div class="toolbar" id="saFilters" role="group" aria-label="필터"></div><div id="res"></div>`;
     $$('#qs_key,#qs_name,#qs_contact,#qs_bd,#qs_unit').forEach(i=>i.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();ACTIONS['sa-add']();}}));
-    const gs=$('#qs_g');const gc=()=>{gs.className='gsel-'+gs.value;};gs.addEventListener('change',gc);gc();
+    const gs=$('#qs_g');const gc=()=>{gs.className='gsel-'+gs.value;saNote();};gs.addEventListener('change',gc);gc();
     this.update();
   },
   update(){
-    const U=UI.sauna,q=U.q.trim().toLowerCase();const el=$('#res');if(!el)return;
+    const U=UI.sauna,q=U.q.trim().toLowerCase();const el=$('#res');if(!el)return;saNote();
     const fb=(k,v,l)=>`<button type="button" data-act="sa-f" data-k="${k}" data-v="${v}" aria-pressed="${String(U[k]===v)}">${l}</button>`;
     const fbox=$('#saFilters');
     if(fbox)fbox.innerHTML=`<span class="muted small">이용권</span><div class="seg">${fb('pass','','전체')}${fb('pass','정기','정기')}${fb('pass','일일','일일')}</div><span class="muted small" style="margin-left:8px">성별</span><div class="seg">${fb('gender','','전체')}${fb('gender','m','남')}${fb('gender','f','여')}</div><span class="muted small" style="margin-left:8px">키</span><div class="seg">${fb('out',false,'전체')}${fb('out',true,'미반납만')}</div>`;
@@ -1314,9 +1331,9 @@ function saForm(rec){
 
 const blobToB64=b=>new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(String(r.result).split(',')[1]||'');r.onerror=rej;r.readAsDataURL(b);});
 const b64ToBlob=(b64,type)=>{const bin=atob(b64);const u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);return new Blob([u],{type});};
-const COL_NAMES={settings:'설정',worklog:'업무일지',complaints:'민원일지',bookings:'예약',seats:'독서실 좌석',billing:'오부과 장부',repairs:'기구 AS',sauna:'사우나 명단',staff:'근무자',drafts:'기안서',inspections:'검수조서'};
+const COL_NAMES={undolog:'되돌리기',settings:'설정',worklog:'업무일지',complaints:'민원일지',bookings:'예약',seats:'독서실 좌석',billing:'오부과 장부',repairs:'기구 AS',sauna:'사우나 명단',staff:'근무자',drafts:'기안서',inspections:'검수조서'};
 async function buildBackup(){
-  const cols={};COLS.forEach(c=>{cols[c]=[...DATA[c].values()].filter(x=>!x.sample);});
+  const cols={};BCOLS.forEach(c=>{cols[c]=[...DATA[c].values()].filter(x=>!x.sample);});
   const files={};
   for(const d of cols.drafts)for(const f of (d.files||[])){
     if(files[f.id])continue;
@@ -1329,7 +1346,7 @@ function backupDlg(){
   const close=()=>{scrim.remove();document.removeEventListener('keydown',onKey);try{opener&&opener.focus();}catch(e){}};
   const onKey=e=>{if(e.key==='Escape')close();};
   let pending=null,armT=0;
-  const cnt=()=>COLS.map(c=>`${COL_NAMES[c]} ${[...DATA[c].values()].filter(x=>!x.sample).length}`).join(' · ');
+  const cnt=()=>BCOLS.map(c=>`${COL_NAMES[c]} ${[...DATA[c].values()].filter(x=>!x.sample).length}`).join(' · ');
   scrim.innerHTML=`<div class="dlg" role="dialog" aria-modal="true" aria-labelledby="bkT"><header><h2 id="bkT">백업·복원</h2><p>모든 기록과 기안서 첨부 파일을 파일 하나로 저장하거나, 저장해 둔 파일에서 불러옵니다.</p></header>
   <div style="padding:8px 20px"><h3 style="font-size:14px;margin-bottom:4px">전체 백업 저장</h3><p class="small muted" style="margin-bottom:8px">${esc(cnt())}</p><button type="button" class="btn primary" id="bk_save">백업 파일 저장</button> <span class="small muted" id="bk_msg1"></span></div>
   <div style="padding:8px 20px 4px"><h3 style="font-size:14px;margin-bottom:4px">백업 파일에서 불러오기</h3><p class="small muted" style="margin-bottom:8px">이미 있는 기록은 덮어쓰지 않고, 없는 기록만 추가합니다.</p>
@@ -1339,7 +1356,7 @@ function backupDlg(){
   scrim.addEventListener('change',async e=>{
     if(e.target.id!=='bk_file')return;const f=e.target.files[0];pending=null;$('#bk_go',scrim).disabled=true;if(!f)return;
     try{const o=JSON.parse(await f.text());if(o.app!=='center-os'||!o.collections)throw new Error('format');pending=o;
-      $('#bk_info',scrim).textContent=`${o.exportedAt?new Date(o.exportedAt).toLocaleString('ko-KR'):''} 백업 · `+COLS.map(c=>`${COL_NAMES[c]} ${(o.collections[c]||[]).length}`).join(' · ')+` · 첨부 파일 ${Object.keys(o.files||{}).length}개`;$('#bk_go',scrim).disabled=false;}
+      $('#bk_info',scrim).textContent=`${o.exportedAt?new Date(o.exportedAt).toLocaleString('ko-KR'):''} 백업 · `+BCOLS.map(c=>`${COL_NAMES[c]} ${(o.collections[c]||[]).length}`).join(' · ')+` · 첨부 파일 ${Object.keys(o.files||{}).length}개`;$('#bk_go',scrim).disabled=false;}
     catch(err){$('#bk_info',scrim).textContent='이 프로그램의 백업 파일이 아닙니다.';}
   });
   scrim.addEventListener('click',async e=>{
@@ -1360,7 +1377,7 @@ function backupDlg(){
       const fl=Object.entries(pending.files||{});let fk=0;
       for(const [oid,f] of fl){m.textContent=`첨부 파일 ${++fk}/${fl.length}…`;if(!a)break;try{const r=await a.upload(b64ToBlob(f.b64,f.type));map[oid]=r.id;}catch(err){}}
       let added=0,skipped=0;
-      for(const c of COLS){
+      for(const c of BCOLS){
         for(const d of (pending.collections[c]||[])){
           if(!d.id||DATA[c].has(d.id)){skipped++;continue;}
           const o={...d};if(c==='drafts')o.files=(o.files||[]).map(x=>({...x,id:map[x.id]||x.id}));
@@ -1938,7 +1955,7 @@ document.addEventListener('DOMContentLoaded',()=>{
   nm.addEventListener('change',()=>{lsSet('ops_name',nm.value);nm.classList.remove('need');});
   $('#staffBtn').addEventListener('click',staffDlg);
   $('#backupBtn').addEventListener('click',backupDlg);
-  $('#undoBtn').addEventListener('click',undoLast);
+  $('#undoBtn').addEventListener('click',undoLast);setInterval(undoBtnSync,1500);undoBtnSync();
   document.addEventListener('keydown',e=>{
     if(!(e.ctrlKey||e.metaKey)||e.shiftKey||e.altKey||String(e.key).toLowerCase()!=='z')return;
     const t=e.target,tag=t&&t.tagName;
