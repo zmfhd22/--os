@@ -724,7 +724,7 @@ const UI={
   seats:{gender:'f',month:monthOf(todayStr()),q:''},
   billing:{month:'',q:'',filter:''},
   repairs:{q:'',status:''},
-  sauna:{date:todayStr(),q:'',pass:'',gender:'',out:false},
+  sauna:{date:todayStr(),q:'',sf:'key',pass:'',gender:'',out:false},
   drafts:{q:''},
   inspections:{q:''}
 };
@@ -1274,6 +1274,10 @@ function saNote(){
   const lab=g.value==='f'?'여':'남';
   n.textContent=list.length?`${lab} 키 반납 전 ${list.length}건: ${list.slice(0,8).map(r=>`${r.keyNo}번(${String(r.date).slice(5).replace('-','/')}${r.name||r.contact?' '+(r.name||r.contact):''})`).join(', ')}${list.length>8?' 외 '+(list.length-8)+'건':''}`:'';
 }
+const SA_SF={key:['키','키 번호 검색 (전체 기간)'],tel:['전화번호','전화번호 검색 (전체 기간)'],name:['이름','이름 검색 (전체 기간)'],uh:['동·호','동·호 검색 예: 101/1001 (전체 기간)']};
+const saField=(r,f)=>f==='key'?String(r.keyNo||''):f==='tel'?String(r.contact||''):f==='name'?String(r.name||''):`${r.building||''}/${r.unit||''} ${r.building||''}동 ${r.unit||''}호`;
+/* 키는 번호가 정확히 같은 것만, 전화번호는 하이픈을 빼고 비교 */
+const saHit=(r,f,q)=>{const v=saField(r,f).toLowerCase();if(f==='key')return v.trim()===q;if(f==='tel'){const d=q.replace(/\D/g,'');return d?v.replace(/\D/g,'').includes(d):v.includes(q);}return v.includes(q);};
 const saOut=()=>[...DATA.sauna.values()].filter(r=>!r.returned);
 function saRow(r,showDate){
   return `<tr class="rg-${r.gender==='f'?'f':'m'}" data-act="sa-edit" data-id="${esc(r.id)}" tabindex="0">${showDate?`<td class="mono">${esc(r.date.slice(5))}</td>`:''}<td class="mono"><b>${esc(r.keyNo)}</b></td><td>${pill(r.gender==='f'?'여':'남',r.gender==='f'?'gf':'gm')}</td><td>${r.name?esc(r.name):'<span class="muted">(이름 없음)</span>'}${sampleTag(r)}</td><td class="mono">${esc(r.contact||'')}</td><td>${pill(r.pass,r.pass==='정기'?'':'warn')}</td><td>${esc(uh(r))}</td><td>${r.returned?pill('반납 '+(r.returnedAt||''),'ok'):`<button type="button" class="btn sm bad" data-act="sa-ret" data-id="${esc(r.id)}">미반납 · 반납 처리</button>`}</td><td>${esc(r.note||'')}</td></tr>`;
@@ -1294,7 +1298,7 @@ VIEWS.sauna={
         <button class="btn primary" type="button" data-act="sa-add">불출</button></div>
       <div id="qs_note" class="muted small" style="margin-top:6px" aria-live="polite"></div></div></div>
       <div class="toolbar"><button type="button" class="btn" data-act="sa-day" data-n="-1" aria-label="전날">◀</button><input type="date" ${bind('sauna','date')} id="saDate" value="${esc(U.date)}" aria-label="날짜"><button type="button" class="btn" data-act="sa-day" data-n="1" aria-label="다음 날">▶</button><button type="button" class="btn" data-act="sa-day" data-n="0">오늘</button>
-      <input class="search" type="search" ${bind('sauna','q')} value="${esc(U.q)}" placeholder="이름·키 번호·동호수 검색 (전체 기간)" aria-label="사우나 검색"><span class="grow"></span><button class="btn" type="button" data-act="xl-open" data-pre="sauna">관리비 엑셀</button></div>
+      <div class="seg" id="saSf" role="group" aria-label="검색 기준"></div><input class="search" type="search" ${bind('sauna','q')} value="${esc(U.q)}" placeholder="${esc(SA_SF[U.sf||'key'][1])}" aria-label="사우나 검색"><span class="grow"></span><button class="btn" type="button" data-act="xl-open" data-pre="sauna">관리비 엑셀</button></div>
       <div class="toolbar" id="saFilters" role="group" aria-label="필터"></div><div id="res"></div>`;
     $$('#qs_key,#qs_name,#qs_contact,#qs_bd,#qs_unit').forEach(i=>i.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();ACTIONS['sa-add']();}}));
     const gs=$('#qs_g');const gc=()=>{gs.className='gsel-'+gs.value;saNote();};gs.addEventListener('change',gc);gc();
@@ -1303,6 +1307,7 @@ VIEWS.sauna={
   update(){
     const U=UI.sauna,q=U.q.trim().toLowerCase();const el=$('#res');if(!el)return;saNote();
     const fb=(k,v,l)=>`<button type="button" data-act="sa-f" data-k="${k}" data-v="${v}" aria-pressed="${String(U[k]===v)}">${l}</button>`;
+    const sfb=$('#saSf');if(sfb){sfb.innerHTML=Object.entries(SA_SF).map(([k,v])=>`<button type="button" data-act="sa-sf" data-v="${k}" aria-pressed="${String((U.sf||'key')===k)}">${v[0]}</button>`).join('');const si=$('[data-bind="sauna.q"]');if(si)si.placeholder=SA_SF[U.sf||'key'][1];}
     const fbox=$('#saFilters');
     if(fbox)fbox.innerHTML=`<span class="muted small">이용권</span><div class="seg">${fb('pass','','전체')}${fb('pass','정기','정기')}${fb('pass','일일','일일')}</div><span class="muted small" style="margin-left:8px">성별</span><div class="seg">${fb('gender','','전체')}${fb('gender','m','남')}${fb('gender','f','여')}</div><span class="muted small" style="margin-left:8px">키</span><div class="seg">${fb('out',false,'전체')}${fb('out',true,'미반납만')}</div>`;
     const fon=!!(U.pass||U.gender||U.out);
@@ -1310,7 +1315,7 @@ VIEWS.sauna={
     const fnote=n=>fon?`<div class="callout"><span>필터 적용 중: ${[U.pass,U.gender==='m'?'남':U.gender==='f'?'여':'',U.out?'미반납만':''].filter(Boolean).join(' · ')} — ${n}건 표시</span><button class="btn sm" type="button" data-act="sa-fclear">필터 해제</button></div>`:'';
     const tbl=(rows,showDate)=>`<div class="tw"><table class="tbl"><thead><tr>${showDate?'<th>날짜</th>':''}<th>키</th><th>성별</th><th>이용자</th><th>연락처</th><th>이용권</th><th>동·호</th><th>키 반납</th><th>비고</th></tr></thead><tbody>${rows.map(r=>saRow(r,showDate)).join('')}</tbody></table></div>`;
     if(q){
-      const rows=[...DATA.sauna.values()].filter(r=>`${r.name} ${r.keyNo} ${r.building}/${r.unit} ${r.contact}`.toLowerCase().includes(q)).filter(keep).sort((a,b)=>String(b.date).localeCompare(String(a.date))).slice(0,200);
+      const rows=[...DATA.sauna.values()].filter(r=>saHit(r,U.sf||'key',q)).filter(keep).sort((a,b)=>String(b.date).localeCompare(String(a.date))).slice(0,200);
       el.innerHTML=fnote(rows.length)+`<div class="card"><div class="card-h"><h2>검색 결과 ${rows.length}건</h2></div>${rows.length?tbl(rows,true):'<div class="empty">검색 결과가 없습니다.</div>'}</div>`;return;
     }
     const d=U.date;const day=[...DATA.sauna.values()].filter(r=>r.date===d).sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));
@@ -1880,6 +1885,7 @@ const ACTIONS={
   'bk-edit':a=>{const r=byId('bookings',a.dataset.id);if(r)bkForm(r);},
   'gs-day':a=>{const n=Number(a.dataset.n);UI.guest.date=n===0?todayStr():addDays(UI.guest.date,n);const i=$('#gsDate');if(i)i.value=UI.guest.date;VIEWS.guest.update();},
   'xl-open':a=>xlsxDlg(a.dataset.pre),
+  'sa-sf':a=>{UI.sauna.sf=a.dataset.v;VIEWS.sauna.update();const i=$('[data-bind="sauna.q"]');if(i)i.focus();},
   'sa-f':a=>{const k=a.dataset.k;let v=a.dataset.v;if(k==='out')v=v==='true';UI.sauna[k]=v;VIEWS.sauna.update();},
   'sa-fclear':()=>{Object.assign(UI.sauna,{pass:'',gender:'',out:false});VIEWS.sauna.update();},
   'gs-step':a=>{const b=byId('bookings',a.dataset.id);if(!b)return;
@@ -1980,7 +1986,7 @@ document.addEventListener('DOMContentLoaded',()=>{
   });
   view.addEventListener('keydown',e=>{if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)&&e.target.id==='qwText'){ACTIONS['wl-quick']();return;}
   if(e.key==='Enter'&&e.target.matches('tr[data-act],article[data-act],.brow[data-act]'))e.target.click();});
-  const onBind=e=>{const t=e.target;if(!t.dataset||!t.dataset.bind)return;const [ns,k]=t.dataset.bind.split('.');UI[ns][k]=t.value;
+  const onBind=e=>{const t=e.target;if(!t.dataset||!t.dataset.bind)return;const [ns,k]=t.dataset.bind.split('.');if(UI[ns][k]===t.value)return; /* 검색칸을 벗어날 때의 change로 다시 그리면 누르던 버튼이 사라져 클릭이 무시됨 */UI[ns][k]=t.value;
     if(ns==='bookings'&&k==='date'&&!t.value){UI.bookings.date=todayStr();return;}
     VIEWS[cur].update();};
   view.addEventListener('input',onBind);view.addEventListener('change',onBind);
